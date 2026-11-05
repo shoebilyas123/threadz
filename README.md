@@ -40,6 +40,29 @@ pnpm check:all        # format, lint, typecheck, architecture
 pnpm test             # every workspace
 ```
 
+## Signing in
+
+Email codes work out of the box: with no `RESEND_API_KEY` set, the API logs the code instead of
+sending it, so grab it from `docker compose logs api`.
+
+**Google sign-in is off until you add a client id.** Create one in the
+[Google Cloud console](https://console.cloud.google.com/apis/credentials) under
+_Credentials → Create credentials → OAuth client ID_:
+
+- Application type: **Web application**
+- Authorised JavaScript origins: `http://localhost:5173` (add your production origin later)
+- No redirect URI is needed — the button uses Google Identity Services, not a redirect flow
+
+Put the id in `.env` at the repo root **once**:
+
+```sh
+GOOGLE_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
+```
+
+Compose passes it to the API as `GOOGLE_CLIENT_ID` (used to verify the token) and to the web app
+as `VITE_GOOGLE_CLIENT_ID` (used to draw the button), so one entry covers both. Run
+`docker compose up -d` to pick it up. Leave it empty and the Google button simply does not render.
+
 ## Database
 
 Prisma 7 keeps the connection URL in `apps/api/prisma.config.ts`, not in the schema, and the

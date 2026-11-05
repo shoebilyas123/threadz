@@ -73,6 +73,15 @@ services:
       NODE_ENV: development
       PORT: '3000'
       DATABASE_URL: postgresql://brainstormer:brainstormer@postgres:5432/brainstormer
+      WEB_ORIGIN: http://localhost:5173
+      COOKIE_SECURE: 'false'
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-only-access-secret-not-for-production!}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-only-refresh-secret-not-for-production}
+      OTP_PEPPER: ${OTP_PEPPER:-dev-only-otp-pepper-not-for-production-x}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      AZURE_STORAGE_CONTAINER: brainstormer
+      AZURE_BLOB_PUBLIC_URL: http://localhost:10000/devstoreaccount1
       AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
     depends_on:
       deps:
@@ -90,6 +99,7 @@ services:
     environment:
       NODE_ENV: development
       VITE_API_PROXY_TARGET: http://api:3000
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     depends_on:
       deps:
         condition: service_completed_successfully
