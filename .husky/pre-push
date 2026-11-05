@@ -1,0 +1,3 @@
+pnpm --filter @brainstormer/shared build
+pnpm typecheck
+pnpm test
