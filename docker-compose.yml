@@ -1,0 +1,99 @@
+name: brainstormer
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+  image: brainstormer-dev
+  init: true
+  environment:
+    NODE_ENV: development
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: brainstormer
+      POSTGRES_PASSWORD: brainstormer
+      POSTGRES_DB: brainstormer
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U brainstormer -d brainstormer']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+    restart: unless-stopped
+    command: azurite --blobHost 0.0.0.0 --location /data --skipApiVersionCheck
+    ports:
+      - '10000:10000'
+    volumes:
+      - azurite-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 10000']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  shared:
+    <<: *app
+    command: pnpm --filter @brainstormer/shared watch
+    volumes:
+      - .:/app
+      - root-node-modules:/app/node_modules
+      - api-node-modules:/app/apps/api/node_modules
+      - web-node-modules:/app/apps/web/node_modules
+      - shared-node-modules:/app/packages/shared/node_modules
+
+  api:
+    <<: *app
+    command: sh -c "pnpm --filter @brainstormer/shared build && pnpm --filter @brainstormer/api dev"
+    environment:
+      NODE_ENV: development
+      PORT: '3000'
+      DATABASE_URL: postgresql://brainstormer:brainstormer@postgres:5432/brainstormer
+      AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+    depends_on:
+      postgres:
+        condition: service_healthy
+      azurite:
+        condition: service_started
+    ports:
+      - '3000:3000'
+    volumes:
+      - .:/app
+      - root-node-modules:/app/node_modules
+      - api-node-modules:/app/apps/api/node_modules
+      - web-node-modules:/app/apps/web/node_modules
+      - shared-node-modules:/app/packages/shared/node_modules
+
+  web:
+    <<: *app
+    command: sh -c "pnpm --filter @brainstormer/shared build && pnpm --filter @brainstormer/web dev"
+    environment:
+      NODE_ENV: development
+      VITE_API_PROXY_TARGET: http://api:3000
+    depends_on:
+      - api
+    ports:
+      - '5173:5173'
+    volumes:
+      - .:/app
+      - root-node-modules:/app/node_modules
+      - api-node-modules:/app/apps/api/node_modules
+      - web-node-modules:/app/apps/web/node_modules
+      - shared-node-modules:/app/packages/shared/node_modules
+
+volumes:
+  pgdata:
+  azurite-data:
+  root-node-modules:
+  api-node-modules:
+  web-node-modules:
+  shared-node-modules:

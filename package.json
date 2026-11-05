@@ -1,0 +1,31 @@
+{
+  "name": "brainstormer",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "docker compose up",
+    "dev:down": "docker compose down",
+    "lint": "oxlint --ignore-path .oxlintignore",
+    "lint:fix": "oxlint --ignore-path .oxlintignore --fix",
+    "format": "oxfmt --ignore-path .oxfmtignore",
+    "format:check": "oxfmt --ignore-path .oxfmtignore --check",
+    "typecheck": "pnpm -r --no-bail typecheck",
+    "test": "pnpm -r --no-bail test",
+    "check:arch": "pnpm --filter @brainstormer/web run check:arch",
+    "check:all": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:arch",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "9.1.7",
+    "lint-staged": "17.6.0",
+    "oxfmt": "0.76.0",
+    "oxlint": "1.91.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "packageManager": "pnpm@10.27.0"
+}
