@@ -6,6 +6,9 @@ RUN apt-get update \
 
 RUN corepack enable
 
+ENV PNPM_HOME=/pnpm
+ENV npm_config_store_dir=/pnpm/store
+
 WORKDIR /app
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./

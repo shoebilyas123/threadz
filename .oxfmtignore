@@ -3,3 +3,4 @@ coverage/
 node_modules/
 pnpm-lock.yaml
 apps/web/scripts/__fixtures__/
+apps/api/src/generated/

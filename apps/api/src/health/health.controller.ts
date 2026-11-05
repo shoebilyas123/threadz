@@ -1,9 +1,26 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
+import { PrismaService } from '../prisma/prisma.service.js';
 
+interface HealthBody {
+  status: 'ok' | 'degraded';
+  uptime: number;
+  database: 'up' | 'down';
+}
+
+@SkipThrottle()
 @Controller('health')
 export class HealthController {
+  constructor(private readonly prisma: PrismaService) {}
+
   @Get()
-  check(): { status: string; uptime: number } {
-    return { status: 'ok', uptime: Math.round(process.uptime()) };
+  @HttpCode(HttpStatus.OK)
+  async check(): Promise<HealthBody> {
+    const database = (await this.prisma.isReachable()) ? 'up' : 'down';
+    return {
+      status: database === 'up' ? 'ok' : 'degraded',
+      uptime: Math.round(process.uptime()),
+      database,
+    };
   }
 }
