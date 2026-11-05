@@ -26,9 +26,20 @@ Version: **V0.0.1**
 
 ```sh
 cp .env.example .env
+printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\n' \
+  "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" >> .env
 pnpm install          # host tooling + git hooks
 docker compose up     # postgres, azurite, api, web
 ```
+
+`.env` is gitignored and optional — compose has a working default for every value, so the
+stack runs before you fill anything in. It holds the values you _can_ change: secrets, the
+Google client id, the Resend key and a few overrides. Infrastructure values such as
+`DATABASE_URL` and the Azurite connection string live in `docker-compose.yml`, because they
+must match the compose network; setting them in `.env` would have no effect.
+
+Without your own secrets the API runs on shared placeholders. That is fine locally, and the
+API refuses to start on a placeholder when `NODE_ENV=production`.
 
 - Web: http://localhost:5173
 - API: http://localhost:5173/api/health (proxied) or http://localhost:3000/api/health

@@ -47,6 +47,18 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...valid, NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
   });
 
+  it('refuses to start in production on a placeholder secret', () => {
+    const placeholder = 'dev-insecure-placeholder-access-secret';
+    expect(() =>
+      loadEnv({ ...valid, NODE_ENV: 'production', JWT_ACCESS_SECRET: placeholder }),
+    ).toThrow(/JWT_ACCESS_SECRET/);
+  });
+
+  it('allows the placeholder outside production', () => {
+    const placeholder = 'dev-insecure-placeholder-access-secret';
+    expect(() => loadEnv({ ...valid, JWT_ACCESS_SECRET: placeholder })).not.toThrow();
+  });
+
   it('leaves optional integrations unset', () => {
     const env = loadEnv(valid);
     expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
