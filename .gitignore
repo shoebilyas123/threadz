@@ -19,3 +19,6 @@ npm-debug.log*
 pnpm-debug.log*
 
 .oxlintcache
+
+# Prisma client, generated from the schema
+apps/api/src/generated/

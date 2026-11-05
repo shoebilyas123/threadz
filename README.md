@@ -40,6 +40,22 @@ pnpm check:all        # format, lint, typecheck, architecture
 pnpm test             # every workspace
 ```
 
+## Database
+
+Prisma 7 keeps the connection URL in `apps/api/prisma.config.ts`, not in the schema, and the
+client talks to Postgres through the `pg` driver adapter. The generated client is written to
+`apps/api/src/generated/` and is not committed — `pnpm --filter @brainstormer/api generate`
+recreates it, and `build`, `dev`, `typecheck` and `test` run it for you.
+
+```sh
+pnpm --filter @brainstormer/api migrate        # create and apply a migration
+pnpm --filter @brainstormer/api studio         # browse the data
+```
+
+Folder and note names are unique among siblings regardless of case. Prisma's schema language
+cannot express that, so the initial migration adds three functional indexes by hand; keep them
+in mind when editing migrations.
+
 `pnpm check:arch` enforces [UI-Guidelines.md](./UI-Guidelines.md) on `apps/web/src`: folder
 placement, hook location, export rules, file size, import cycles and module boundaries. Both
 checkers are proven against planted violations in `apps/web/scripts/__fixtures__/` by tests that

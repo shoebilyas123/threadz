@@ -1,0 +1,232 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ReviewType {
+  FACT_CHECK
+  MISLEADING
+  WRONG_ASSUMPTION
+  SUGGESTION
+}
+
+enum ReviewMode {
+  AUTO
+  MANUAL
+}
+
+enum ReviewKind {
+  AUTO
+  MANUAL
+  ASK
+}
+
+enum ReviewSource {
+  BUILT_IN
+  BYO_CLOUD
+  BYO_LOCAL
+}
+
+enum ByoProviderType {
+  OPENAI_COMPATIBLE
+  ANTHROPIC
+}
+
+enum SubscriptionInterval {
+  MONTHLY
+  YEARLY
+}
+
+enum Currency {
+  INR
+  USD
+}
+
+enum SubscriptionStatus {
+  CREATED
+  AUTHENTICATED
+  ACTIVE
+  PENDING
+  HALTED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+model User {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  email        String    @unique
+  name         String?
+  avatarFileId String?   @db.Uuid
+  googleSub    String?   @unique
+  onboardedAt  DateTime?
+
+  reviewMode        ReviewMode   @default(AUTO)
+  reviewIntervalSec Int          @default(30)
+  reviewTypes       ReviewType[] @default([FACT_CHECK, MISLEADING, WRONG_ASSUMPTION, SUGGESTION])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  avatarFile    File?         @relation("UserAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
+  files         File[]        @relation("UserFiles")
+  folders       Folder[]
+  notes         Note[]
+  reviews       Review[]
+  usageEvents   UsageEvent[]
+  byoLlmConfig  ByoLlmConfig?
+  refreshTokens RefreshToken[]
+  subscription  Subscription?
+}
+
+model OtpCode {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model File {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  userId      String   @db.Uuid
+  blobName    String   @unique
+  contentType String
+  sizeBytes   Int
+  createdAt   DateTime @default(now())
+
+  user     User   @relation("UserFiles", fields: [userId], references: [id], onDelete: Cascade)
+  avatarOf User[] @relation("UserAvatar")
+
+  @@index([userId])
+}
+
+model Folder {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @db.Uuid
+  parentId  String?  @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent   Folder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children Folder[] @relation("FolderTree")
+  notes    Note[]
+
+  @@index([userId, parentId])
+}
+
+model Note {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  userId           String   @db.Uuid
+  folderId         String   @db.Uuid
+  name             String
+  content          String   @default("")
+  version          Int      @default(1)
+  reviewCheckpoint Int      @default(0)
+  reviewSummary    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder  Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  reviews Review[]
+
+  @@index([userId])
+  @@index([folderId])
+}
+
+model Review {
+  id           String       @id @default(uuid(7)) @db.Uuid
+  noteId       String       @db.Uuid
+  userId       String       @db.Uuid
+  kind         ReviewKind
+  source       ReviewSource
+  anchorFrom   Int
+  anchorTo     Int
+  reviewedText String
+  question     String?
+  output       Json
+  words        Int
+  units        Int
+  createdAt    DateTime     @default(now())
+
+  note        Note         @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usageEvents UsageEvent[]
+
+  @@index([noteId, createdAt])
+  @@index([userId])
+}
+
+model ByoLlmConfig {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  userId       String          @unique @db.Uuid
+  enabled      Boolean         @default(false)
+  providerType ByoProviderType
+  baseUrl      String
+  model        String
+  apiKeyCipher String?
+  apiKeyIv     String?
+  apiKeyTag    String?
+  apiKeyLast4  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UsageEvent {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  userId       String   @db.Uuid
+  reviewId     String?  @db.Uuid
+  units        Int
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  model        String
+  createdAt    DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review Review? @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+model Subscription {
+  id                    String               @id @default(uuid(7)) @db.Uuid
+  userId                String               @unique @db.Uuid
+  razorpaySubscriptionId String              @unique
+  interval              SubscriptionInterval
+  currency              Currency
+  status                SubscriptionStatus
+  startAt               DateTime?
+  currentPeriodStart    DateTime?
+  currentPeriodEnd      DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

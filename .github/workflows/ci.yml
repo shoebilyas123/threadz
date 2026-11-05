@@ -12,6 +12,25 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: brainstormer
+          POSTGRES_PASSWORD: brainstormer
+          POSTGRES_DB: brainstormer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U brainstormer -d brainstormer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://brainstormer:brainstormer@localhost:5432/brainstormer
+
     steps:
       - uses: actions/checkout@v5
 
@@ -24,7 +43,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm --filter @brainstormer/shared build
+      - name: Build shared
+        run: pnpm --filter @brainstormer/shared build
+
+      - name: Generate Prisma client
+        run: pnpm --filter @brainstormer/api generate
+
+      - name: Apply migrations
+        run: pnpm --filter @brainstormer/api migrate:deploy
 
       - name: Format
         run: pnpm format:check
