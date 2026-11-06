@@ -1,1 +1,1 @@
-export type { NoteDetail } from './note';
+export type { NoteDetail, NoteSummary } from './note';

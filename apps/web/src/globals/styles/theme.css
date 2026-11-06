@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '@fontsource-variable/plus-jakarta-sans';
+@plugin '@tailwindcss/typography';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -106,5 +107,62 @@
 
   :focus-visible {
     @apply outline-ring outline-2 outline-offset-2;
+  }
+}
+
+@layer components {
+  /* Tiptap editor: prose-invert covers most elements; these fill in what it
+     doesn't (task lists, placeholder text) and tie a few colors to our tokens. */
+  .tiptap {
+    a {
+      color: var(--primary);
+    }
+
+    blockquote {
+      border-left-color: var(--border);
+    }
+
+    pre {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    p.is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+      color: var(--muted-foreground);
+      float: left;
+      height: 0;
+      pointer-events: none;
+    }
+
+    ul[data-type='taskList'] {
+      list-style: none;
+      padding-left: 0;
+
+      li {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+
+        > label {
+          margin-top: 0.3em;
+          user-select: none;
+        }
+
+        > div {
+          flex: 1;
+        }
+
+        &[data-checked='true'] > div {
+          color: var(--muted-foreground);
+          text-decoration: line-through;
+        }
+      }
+    }
+
+    img.ProseMirror-selectednode {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
   }
 }
