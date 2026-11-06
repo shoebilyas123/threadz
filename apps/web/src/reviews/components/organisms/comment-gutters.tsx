@@ -1,7 +1,8 @@
 import { lib } from '@/globals';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useExpandedReviews } from '../../hooks/use-expanded-reviews';
 import { layoutComments } from '../../lib/layout-comments';
 import { getReviewAnchorsState } from '../../lib/review-anchors-extension';
 import type { ReviewRecord } from '../../types/review';
@@ -24,6 +25,7 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
     editor,
     selector: ({ editor: instance }) => getReviewAnchorsState(instance),
   });
+  const { isExpanded, toggle } = useExpandedReviews(reviews);
 
   const [heights, setHeights] = useState<Record<string, number>>({});
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -40,17 +42,32 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
     return [{ review, anchor, anchorY }];
   });
 
-  useLayoutEffect(() => {
-    const next: Record<string, number> = {};
-    let changed = false;
+  useEffect(() => {
+    const observer = new ResizeObserver((entries) => {
+      setHeights((previous) => {
+        const next = { ...previous };
+        let changed = false;
+        for (const entry of entries) {
+          const id = entry.target.getAttribute('data-review-id');
+          if (!id) continue;
+          const height = entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height;
+          if (next[id] !== height) {
+            next[id] = height;
+            changed = true;
+          }
+        }
+        return changed ? next : previous;
+      });
+    });
+
     for (const item of items) {
-      const measured = cardRefs.current[item.review.id]?.offsetHeight;
-      next[item.review.id] = measured ?? FALLBACK_HEIGHT;
-      if (next[item.review.id] !== heights[item.review.id]) changed = true;
+      const el = cardRefs.current[item.review.id];
+      if (el) observer.observe(el);
     }
-    if (changed || Object.keys(next).length !== Object.keys(heights).length) setHeights(next);
+
+    return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.map((item) => item.review.id).join(','), anchorsState]);
+  }, [items.map((item) => item.review.id).join(',')]);
 
   const placements = new Map(
     layoutComments(
@@ -73,13 +90,19 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
             ref={(el) => {
               cardRefs.current[review.id] = el;
             }}
+            data-review-id={review.id}
             className={lib.cn(
               'absolute w-72',
               placement.side === 'right' ? 'left-[calc(100%+2rem)]' : 'right-[calc(100%+2rem)]',
             )}
             style={{ top: placement.top }}
           >
-            <CommentCard review={review} removed={anchor.removed} />
+            <CommentCard
+              review={review}
+              removed={anchor.removed}
+              expanded={isExpanded(review.id)}
+              onToggleExpand={() => toggle(review.id)}
+            />
           </div>
         );
       })}

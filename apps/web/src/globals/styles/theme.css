@@ -165,9 +165,73 @@
       outline-offset: 2px;
     }
 
+    /* The squiggle color is duplicated from --primary: a data-URI SVG background-image can't
+       read a CSS custom property, so this has to be kept in sync by hand if --primary changes. */
     .review-pending-highlight {
       background-color: var(--review-analyzing);
       border-radius: 2px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' stroke='%2338bdf8' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+      background-repeat: repeat-x;
+      background-position: bottom left;
+      background-size: 16px 6px;
+      animation: review-scan-wave 650ms linear infinite;
     }
+  }
+
+  /* The sparkle/box-bounce loading indicator shown beside "Review..." while a scan is in flight. */
+  .review-box-bounce {
+    animation: review-box-bounce 500ms linear infinite;
+  }
+
+  /* Entrance animation for a newly rendered comment card: opens top to bottom while fading in. */
+  .review-comment-reveal {
+    animation: review-comment-reveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes review-scan-wave {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -16px 0;
+  }
+}
+
+@keyframes review-box-bounce {
+  15% {
+    border-bottom-right-radius: 2px;
+  }
+  25% {
+    transform: translateY(2px) rotate(22.5deg);
+  }
+  50% {
+    transform: translateY(4px) scale(1, 0.9) rotate(45deg);
+    border-bottom-right-radius: 8px;
+  }
+  75% {
+    transform: translateY(2px) rotate(67.5deg);
+  }
+  100% {
+    transform: translateY(0) rotate(90deg);
+  }
+}
+
+@keyframes review-comment-reveal {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0% 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-pending-highlight,
+  .review-box-bounce,
+  .review-comment-reveal {
+    animation: none;
   }
 }

@@ -63,7 +63,7 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
   };
 
   return (
-    <div className="mx-auto flex min-h-full w-full flex-col px-4 py-8 sm:px-6 md:w-[90%] md:px-0 gutters:w-1/2">
+    <div className="mx-auto flex min-h-full w-full flex-col px-4 py-8 sm:px-6 md:w-[90%] md:max-w-[570px] md:px-0 gutters:w-1/2 gutters:max-w-[570px]">
       {autosave.status === 'conflict' ? (
         <VersionConflictBanner onReload={() => void handleReload()} />
       ) : null}

@@ -2,6 +2,6 @@ export { CommentCard } from './molecules/index';
 export {
   CommentGutters,
   NoteReviews,
-  ReviewControls,
+  ReviewSettingsMenu,
   SelectionReviewMenu,
 } from './organisms/index';

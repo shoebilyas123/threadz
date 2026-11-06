@@ -83,6 +83,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM: ${RESEND_FROM:-Brainstormer <onboarding@resend.dev>}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-brainstormer}
       AZURE_BLOB_PUBLIC_URL: ${AZURE_BLOB_PUBLIC_URL:-http://localhost:10000/devstoreaccount1}
       AZURE_STORAGE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
