@@ -8,10 +8,13 @@ import { ConfigModule } from './config/config.module.js';
 import { ENV } from './config/env.js';
 import type { Env } from './config/env.schema.js';
 import { FilesModule } from './files/files.module.js';
+import { FoldersModule } from './folders/folders.module.js';
 import { HealthModule } from './health/health.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { NotesModule } from './notes/notes.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersModule } from './users/users.module.js';
+import { WorkspaceModule } from './workspace/workspace.module.js';
 
 @Module({
   imports: [
@@ -27,6 +30,9 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     UsersModule,
     FilesModule,
+    FoldersModule,
+    NotesModule,
+    WorkspaceModule,
     HealthModule,
   ],
   providers: [

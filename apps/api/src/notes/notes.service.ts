@@ -1,0 +1,103 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { CreateNoteDto, UpdateNoteDto } from './notes.dto.js';
+
+export interface NoteRow {
+  id: string;
+  name: string;
+  folderId: string;
+  version: number;
+}
+
+export interface NoteDetail extends NoteRow {
+  content: string;
+  reviewCheckpoint: number;
+  reviewSummary: string | null;
+}
+
+const SUMMARY_SELECT = { id: true, name: true, folderId: true, version: true } as const;
+
+@Injectable()
+export class NotesService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async assertOwnedFolder(userId: string, folderId: string): Promise<void> {
+    const folder = await this.prisma.folder.findFirst({
+      where: { id: folderId, userId },
+      select: { id: true },
+    });
+    if (!folder) throw new BadRequestException('That folder does not exist');
+  }
+
+  /**
+   * Creates a note inside a folder the user owns.
+   * @param userId The owner.
+   * @param dto Name and target folder id.
+   * @returns The created note.
+   * @throws BadRequestException when the folder does not exist or belongs to someone else.
+   */
+  async create(userId: string, dto: CreateNoteDto): Promise<NoteRow> {
+    await this.assertOwnedFolder(userId, dto.folderId);
+
+    return this.prisma.note.create({
+      data: { userId, folderId: dto.folderId, name: dto.name },
+      select: SUMMARY_SELECT,
+    });
+  }
+
+  /**
+   * Loads the full content of a note the user owns.
+   * @param userId The owner.
+   * @param id The note to load.
+   * @returns The note, including its Markdown body.
+   * @throws NotFoundException when the note does not exist.
+   */
+  async findOne(userId: string, id: string): Promise<NoteDetail> {
+    const note = await this.prisma.note.findFirst({
+      where: { id, userId },
+      select: { ...SUMMARY_SELECT, content: true, reviewCheckpoint: true, reviewSummary: true },
+    });
+    if (!note) throw new NotFoundException('Not found');
+    return note;
+  }
+
+  /**
+   * Renames and/or moves a note the user owns.
+   * @param userId The owner.
+   * @param id The note to change.
+   * @param dto The fields to change.
+   * @returns The updated note.
+   * @throws NotFoundException when the note does not exist.
+   * @throws BadRequestException when the target folder does not exist or belongs to someone else.
+   */
+  async update(userId: string, id: string, dto: UpdateNoteDto): Promise<NoteRow> {
+    const existing = await this.prisma.note.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (!existing) throw new NotFoundException('Not found');
+
+    if (dto.folderId !== undefined) await this.assertOwnedFolder(userId, dto.folderId);
+
+    return this.prisma.note.update({
+      where: { id },
+      data: {
+        ...(dto.name === undefined ? {} : { name: dto.name }),
+        ...(dto.folderId === undefined ? {} : { folderId: dto.folderId }),
+        version: { increment: 1 },
+      },
+      select: SUMMARY_SELECT,
+    });
+  }
+
+  /**
+   * Deletes a note the user owns.
+   * @param userId The owner.
+   * @param id The note to delete.
+   * @throws NotFoundException when the note does not exist.
+   */
+  async remove(userId: string, id: string): Promise<void> {
+    const { count } = await this.prisma.note.deleteMany({ where: { id, userId } });
+    if (count === 0) throw new NotFoundException('Not found');
+  }
+}

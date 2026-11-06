@@ -1,9 +1,9 @@
 import { LogOut, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { useSession } from '../hooks/use-session';
-import { useSignOut } from '../hooks/use-sign-out';
-import { Avatar, AvatarFallback, AvatarImage } from '../components/molecules/avatar';
-import { Button } from '../components/molecules/button';
+import { useSession } from '../../hooks/use-session';
+import { useSignOut } from '../../hooks/use-sign-out';
+import { Avatar, AvatarFallback, AvatarImage } from '../molecules/avatar';
+import { Button } from '../molecules/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,7 +11,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../components/molecules/dropdown-menu';
+} from '../molecules/dropdown-menu';
 
 export function UserMenu() {
   const { user } = useSession();
@@ -25,15 +25,20 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account">
-          <Avatar className="size-8">
+        <Button
+          variant="ghost"
+          className="h-10 w-full justify-start gap-2 px-2"
+          aria-label="Account"
+        >
+          <Avatar className="size-7">
             {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt="" /> : null}
             <AvatarFallback className="text-xs">{label.slice(0, 1).toUpperCase()}</AvatarFallback>
           </Avatar>
+          <span className="min-w-0 flex-1 truncate text-left text-sm">{label}</span>
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="start" side="top" className="w-56">
         <DropdownMenuLabel className="space-y-0.5">
           <p className="truncate text-sm font-medium">{label}</p>
           <p className="text-muted-foreground truncate text-xs font-normal">{user.email}</p>

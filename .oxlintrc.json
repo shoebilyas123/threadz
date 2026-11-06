@@ -65,6 +65,12 @@
       "rules": {
         "jsx-a11y/no-autofocus": "off"
       }
+    },
+    {
+      "files": ["apps/web/src/workspace/components/molecules/inline-name-input.tsx"],
+      "rules": {
+        "jsx-a11y/no-autofocus": "off"
+      }
     }
   ]
 }

@@ -1,7 +1,25 @@
+export {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from './alert-dialog';
 export { Avatar, AvatarFallback, AvatarImage } from './avatar';
 export { Button, buttonVariants } from './button';
 export type { ButtonProps } from './button';
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card';
+export {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from './context-menu';
 export {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,4 +31,6 @@ export {
 export { Input } from './input';
 export { Label } from './label';
 export { Separator } from './separator';
+export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './sheet';
 export { Skeleton } from './skeleton';
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';

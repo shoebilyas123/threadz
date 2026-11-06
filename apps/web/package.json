@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@brainstormer/shared": "workspace:*",
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/utilities": "3.2.2",
     "@radix-ui/react-slot": "1.5.0",
     "@tanstack/react-query": "5.106.1",
     "class-variance-authority": "0.7.1",
