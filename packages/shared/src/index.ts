@@ -1,4 +1,5 @@
 export * from './constants/billing.js';
+export * from './constants/workspace.js';
 export * from './constants/media.js';
 export * from './constants/review.js';
 export * from './constants/ui.js';

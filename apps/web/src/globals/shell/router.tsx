@@ -1,13 +1,15 @@
 import { lazy } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { AppLayout } from './app-layout';
+import { NotFound } from './not-found';
 import { RequireAuth, RequireGuest } from './route-guards';
-import { WorkspacePlaceholder } from './workspace-placeholder';
 
 const LoginPage = lazy(() => import('@/auth/pages/login'));
 const VerifyOtpPage = lazy(() => import('@/auth/pages/verify-otp'));
 const AccountSetupPage = lazy(() => import('@/auth/pages/account-setup'));
 const ProfileSettingsPage = lazy(() => import('@/profile/pages/profile-settings'));
+const WorkspaceHomePage = lazy(() => import('@/workspace/pages/home'));
+const NotePage = lazy(() => import('@/notes/pages/note'));
 
 export const router = createBrowserRouter([
   {
@@ -24,11 +26,12 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
-          { path: '/', element: <WorkspacePlaceholder /> },
+          { path: '/', element: <WorkspaceHomePage /> },
+          { path: '/notes/:noteId', element: <NotePage /> },
           { path: '/settings/profile', element: <ProfileSettingsPage /> },
         ],
       },
     ],
   },
-  { path: '*', element: <WorkspacePlaceholder /> },
+  { path: '*', element: <NotFound /> },
 ]);

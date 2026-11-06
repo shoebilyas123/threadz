@@ -1,22 +1,23 @@
-import { Sparkles } from 'lucide-react';
-import { Link, Outlet } from 'react-router';
-import { UserMenu } from './user-menu';
+import { components as workspaceComponents } from '@/workspace';
+import { Outlet } from 'react-router';
+import { useLayoutTier } from '../hooks/use-layout-tier';
 
 export function AppLayout() {
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-border flex h-14 shrink-0 items-center justify-between border-b px-4">
-        <Link to="/" className="flex items-center gap-2 font-semibold">
-          <span className="bg-review-analyzing text-primary inline-flex size-7 items-center justify-center rounded-lg">
-            <Sparkles className="size-4" />
-          </span>
-          Brainstormer
-        </Link>
-        <UserMenu />
-      </header>
+  const tier = useLayoutTier();
+  const isDesktop = tier === 'desktop';
 
-      <div className="flex-1">
-        <Outlet />
+  return (
+    <div className="flex h-dvh flex-col">
+      {isDesktop ? null : <workspaceComponents.MobileTopBar />}
+
+      <div className="flex min-h-0 flex-1">
+        {isDesktop ? (
+          <workspaceComponents.Sidebar className="border-border w-72 shrink-0 border-r" />
+        ) : null}
+
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
       </div>
     </div>
   );
