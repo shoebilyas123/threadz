@@ -6,6 +6,25 @@ export const envSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+
+  WEB_ORIGIN: z.url().default('http://localhost:5173'),
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_REFRESH_SECRET: z.string().min(32),
+  OTP_PEPPER: z.string().min(32),
+
+  GOOGLE_CLIENT_ID: z.string().optional(),
+
+  RESEND_API_KEY: z.string().optional(),
+  RESEND_FROM: z.string().default('Brainstormer <onboarding@resend.dev>'),
+
+  AZURE_STORAGE_CONNECTION_STRING: z.string().min(1),
+  AZURE_STORAGE_CONTAINER: z.string().min(1).default('brainstormer'),
+  AZURE_BLOB_PUBLIC_URL: z.url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

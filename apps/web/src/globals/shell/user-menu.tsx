@@ -1,0 +1,61 @@
+import { LogOut, Settings } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { useSession } from '../hooks/use-session';
+import { useSignOut } from '../hooks/use-sign-out';
+import { Avatar, AvatarFallback, AvatarImage } from '../components/molecules/avatar';
+import { Button } from '../components/molecules/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../components/molecules/dropdown-menu';
+
+export function UserMenu() {
+  const { user } = useSession();
+  const signOut = useSignOut();
+  const navigate = useNavigate();
+
+  if (!user) return null;
+
+  const label = user.name ?? user.email;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account">
+          <Avatar className="size-8">
+            {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt="" /> : null}
+            <AvatarFallback className="text-xs">{label.slice(0, 1).toUpperCase()}</AvatarFallback>
+          </Avatar>
+        </Button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="space-y-0.5">
+          <p className="truncate text-sm font-medium">{label}</p>
+          <p className="text-muted-foreground truncate text-xs font-normal">{user.email}</p>
+        </DropdownMenuLabel>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem onSelect={() => void navigate('/settings/profile')}>
+          <Settings />
+          Settings
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => signOut.mutate(undefined, { onSuccess: () => void navigate('/login') })}
+        >
+          <LogOut />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

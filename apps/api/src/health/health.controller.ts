@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
+import { Public } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 interface HealthBody {
@@ -8,6 +9,7 @@ interface HealthBody {
   database: 'up' | 'down';
 }
 
+@Public()
 @SkipThrottle()
 @Controller('health')
 export class HealthController {

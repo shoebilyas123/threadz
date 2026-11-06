@@ -59,6 +59,12 @@
       "rules": {
         "eslint/max-lines": "off"
       }
+    },
+    {
+      "files": ["apps/web/src/auth/components/organisms/*.tsx"],
+      "rules": {
+        "jsx-a11y/no-autofocus": "off"
+      }
     }
   ]
 }

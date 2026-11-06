@@ -17,10 +17,16 @@ module.exports = {
     },
     {
       name: 'no-cross-module-deep-import',
-      comment: 'UI-Guidelines §4 — reach another module only through its index.',
+      comment:
+        'UI-Guidelines §4 — reach another module only through its index. Pages are exempt ' +
+        'because the router lazy-imports them by path; pages-only-from-router keeps that ' +
+        'exemption limited to the router.',
       severity: 'error',
       from: { path: '^src/([^/]+)/' },
-      to: { path: '^src/(?!$1/)[^/]+/', pathNot: '^src/[^/]+/index\\.ts$' },
+      to: {
+        path: '^src/(?!$1/)[^/]+/',
+        pathNot: ['^src/[^/]+/index\\.ts$', '^src/[^/]+/pages/'],
+      },
     },
     {
       name: 'globals-index-never-exports-shell',
