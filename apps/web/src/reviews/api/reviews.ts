@@ -1,6 +1,8 @@
 import { api } from '@/globals';
 import type {
   CreateAskInput,
+  CreateLocalAskInput,
+  CreateLocalReviewInput,
   CreateReviewInput,
   CreateReviewResult,
   ReviewRecord,
@@ -18,6 +20,13 @@ export function createReview(
   input: CreateReviewInput | CreateAskInput,
 ): Promise<CreateReviewResult> {
   return api.apiJson<CreateReviewResult>('/reviews', 'POST', input);
+}
+
+/** Saves a review the browser already ran against a local BYO provider. */
+export function createLocalReview(
+  input: CreateLocalReviewInput | CreateLocalAskInput,
+): Promise<CreateReviewResult> {
+  return api.apiJson<CreateReviewResult>('/reviews/local', 'POST', input);
 }
 
 export interface UsageSummary {

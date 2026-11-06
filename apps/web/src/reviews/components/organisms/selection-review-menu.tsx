@@ -1,9 +1,16 @@
 import { components, lib } from '@/globals';
-import { MANUAL_REVIEW_WORD_LIMIT, countWords, type ReviewSettings } from '@brainstormer/shared';
+import { Hooks as LlmSettingsHooks, lib as llmSettingsLib } from '@/llm-settings';
+import {
+  MANUAL_REVIEW_WORD_LIMIT,
+  countWords,
+  isLocalUrl,
+  type ReviewSettings,
+} from '@brainstormer/shared';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { Sparkles } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type MutableRefObject, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useManualReview } from '../../hooks/use-manual-review';
 import { addReviewAnchor, setPendingRange } from '../../lib/review-anchors-extension';
 
@@ -11,17 +18,21 @@ interface Props {
   editor: Editor;
   noteId: string;
   settings: ReviewSettings | null;
+  summaryRef: MutableRefObject<string | null>;
 }
 
 /**
  * Floats below a non-empty selection in Manual mode, offering "Review now" and "Ask AI".
  * Positioned from the editor's own view coordinates rather than a Tiptap bubble-menu extension.
+ * Runs the call in this browser when a local BYO provider is enabled, otherwise lets the server
+ * decide between the built-in model and a cloud BYO provider.
  */
-export function SelectionReviewMenu({ editor, noteId, settings }: Props) {
+export function SelectionReviewMenu({ editor, noteId, settings, summaryRef }: Props) {
   const [asking, setAsking] = useState(false);
   const [question, setQuestion] = useState('');
   const mutation = useManualReview(noteId);
   const questionRef = useRef<HTMLTextAreaElement>(null);
+  const { data: byoConfig } = LlmSettingsHooks.useByoConfig();
 
   useEffect(() => {
     if (asking) questionRef.current?.focus();
@@ -42,19 +53,80 @@ export function SelectionReviewMenu({ editor, noteId, settings }: Props) {
   const words = countWords(text);
   const overLimit = words > MANUAL_REVIEW_WORD_LIMIT;
   const coords = editor.view.coordsAtPos(to);
+  const local = byoConfig?.enabled && isLocalUrl(byoConfig.baseUrl) ? byoConfig : null;
 
   const reset = () => {
     setAsking(false);
     setQuestion('');
   };
 
-  const run = async (input: Parameters<typeof mutation.mutateAsync>[0]) => {
+  const runReview = async () => {
     setPendingRange(editor, { from, to });
     try {
-      const result = await mutation.mutateAsync(input);
+      const result = local
+        ? await mutation.mutateAsync({
+            noteId,
+            kind: 'MANUAL',
+            anchorFrom: from,
+            anchorTo: to,
+            text,
+            types: settings.types,
+            output: await llmSettingsLib.callLocalReview(local, {
+              noteSummary: summaryRef.current,
+              text,
+              types: settings.types,
+            }),
+          })
+        : await mutation.mutateAsync({
+            noteId,
+            kind: 'MANUAL',
+            anchorFrom: from,
+            anchorTo: to,
+            text,
+            types: settings.types,
+          });
+
+      summaryRef.current = result.summary;
       if (result.review) addReviewAnchor(editor, { reviewId: result.review.id, from, to });
-    } catch {
-      // The mutation's onError already surfaced a toast.
+    } catch (error) {
+      if (local) toast.error(error instanceof Error ? error.message : 'Local review failed');
+    } finally {
+      setPendingRange(editor, null);
+      reset();
+    }
+  };
+
+  const runAsk = async () => {
+    const trimmedQuestion = question.trim();
+    setPendingRange(editor, { from, to });
+    try {
+      const result = local
+        ? await mutation.mutateAsync({
+            noteId,
+            kind: 'ASK',
+            anchorFrom: from,
+            anchorTo: to,
+            text,
+            question: trimmedQuestion,
+            output: await llmSettingsLib.callLocalAsk(local, {
+              noteSummary: summaryRef.current,
+              text,
+              question: trimmedQuestion,
+            }),
+          })
+        : await mutation.mutateAsync({
+            noteId,
+            kind: 'ASK',
+            anchorFrom: from,
+            anchorTo: to,
+            text,
+            question: trimmedQuestion,
+          });
+
+      summaryRef.current = result.summary;
+      if (result.review) addReviewAnchor(editor, { reviewId: result.review.id, from, to });
+    } catch (error) {
+      if (local) toast.error(error instanceof Error ? error.message : 'Local review failed');
     } finally {
       setPendingRange(editor, null);
       reset();
@@ -86,16 +158,7 @@ export function SelectionReviewMenu({ editor, noteId, settings }: Props) {
             <components.Button
               size="xs"
               disabled={mutation.isPending || !question.trim()}
-              onClick={() =>
-                void run({
-                  noteId,
-                  kind: 'ASK',
-                  anchorFrom: from,
-                  anchorTo: to,
-                  text,
-                  question: question.trim(),
-                })
-              }
+              onClick={() => void runAsk()}
             >
               Ask
             </components.Button>
@@ -107,16 +170,7 @@ export function SelectionReviewMenu({ editor, noteId, settings }: Props) {
             variant="ghost"
             size="xs"
             disabled={overLimit || mutation.isPending}
-            onClick={() =>
-              void run({
-                noteId,
-                kind: 'MANUAL',
-                anchorFrom: from,
-                anchorTo: to,
-                text,
-                types: settings.types,
-              })
-            }
+            onClick={() => void runReview()}
           >
             Review now
           </components.Button>

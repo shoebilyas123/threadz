@@ -1,4 +1,4 @@
-import { LogOut, Settings } from 'lucide-react';
+import { Cpu, LogOut, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useSession } from '../../hooks/use-session';
 import { useSignOut } from '../../hooks/use-sign-out';
@@ -49,6 +49,11 @@ export function UserMenu() {
         <DropdownMenuItem onSelect={() => void navigate('/settings/profile')}>
           <Settings />
           Settings
+        </DropdownMenuItem>
+
+        <DropdownMenuItem onSelect={() => void navigate('/settings/llm')}>
+          <Cpu />
+          LLM
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />

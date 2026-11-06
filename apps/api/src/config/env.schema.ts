@@ -28,6 +28,15 @@ export const envSchema = z.object({
 
   // Unset locally disables built-in reviews with a clear 503, rather than failing to boot.
   ANTHROPIC_API_KEY: z.string().optional(),
+
+  // Base64 32-byte key (`openssl rand -base64 32`) for AES-256-GCM. Unset disables BYO LLM
+  // with a clear 503, rather than failing to boot.
+  BYO_ENCRYPTION_KEY: z
+    .string()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, {
+      message: 'BYO_ENCRYPTION_KEY must decode to exactly 32 bytes of base64',
+    })
+    .optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
