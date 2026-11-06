@@ -81,6 +81,7 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
           editor={editor}
           noteId={noteId}
           reviewCheckpoint={note.reviewCheckpoint}
+          reviewSummary={note.reviewSummary}
           containerRef={editorContainerRef}
         />
       </div>

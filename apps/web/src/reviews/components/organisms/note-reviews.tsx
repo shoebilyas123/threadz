@@ -15,21 +15,31 @@ interface Props {
   editor: Editor | null;
   noteId: string;
   reviewCheckpoint: number;
+  reviewSummary: string | null;
   containerRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
  * Composes the review feature onto a note: seeds saved anchors and the checkpoint once the
  * editor and reviews are both ready, runs the Auto review loop, and renders the selection menu
- * plus the comments themselves (gutters on wide screens, a stacked list otherwise).
+ * plus the comments themselves (gutters on wide screens, a stacked list otherwise). Owns the
+ * note's rolling summary ref, shared between Auto and Manual/Ask calls so a local BYO provider
+ * always sees the latest context regardless of which one produced it.
  */
-export function NoteReviews({ editor, noteId, reviewCheckpoint, containerRef }: Props) {
+export function NoteReviews({
+  editor,
+  noteId,
+  reviewCheckpoint,
+  reviewSummary,
+  containerRef,
+}: Props) {
   const reviewsQuery = useReviews(noteId);
   const reviews = reviewsQuery.data ?? [];
   const { settings } = useReviewSettings();
   const tier = Hooks.useLayoutTier();
   const { isExpanded, toggle } = useExpandedReviews(reviews);
-  useAutoReview(editor, noteId, settings);
+  const summaryRef = useRef(reviewSummary);
+  useAutoReview(editor, noteId, settings, summaryRef);
 
   const seededFor = useRef<Editor | null>(null);
   useEffect(() => {
@@ -43,14 +53,20 @@ export function NoteReviews({ editor, noteId, reviewCheckpoint, containerRef }: 
       })),
     );
     setReviewCheckpoint(editor, reviewCheckpoint);
+    summaryRef.current = reviewSummary;
     seededFor.current = editor;
-  }, [editor, reviewsQuery.data, reviewCheckpoint]);
+  }, [editor, reviewsQuery.data, reviewCheckpoint, reviewSummary, summaryRef]);
 
   if (!editor) return null;
 
   return (
     <>
-      <SelectionReviewMenu editor={editor} noteId={noteId} settings={settings} />
+      <SelectionReviewMenu
+        editor={editor}
+        noteId={noteId}
+        settings={settings}
+        summaryRef={summaryRef}
+      />
       <ScanningBadge editor={editor} />
       {tier === 'desktop' ? (
         <CommentGutters editor={editor} reviews={reviews} containerRef={containerRef} />

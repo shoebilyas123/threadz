@@ -1,10 +1,12 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
+import { ByoLlmService } from '../byo-llm/byo-llm.service.js';
 import { LlmService } from '../llm/llm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsageService } from '../usage/usage.service.js';
-import type { CreateReviewDto } from './reviews.dto.js';
+import type { CreateLocalReviewDto, CreateReviewDto } from './reviews.dto.js';
 import { ReviewsService } from './reviews.service.js';
 
 const prisma = {
@@ -13,6 +15,8 @@ const prisma = {
 };
 const llm = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 const usage = { ensureQuota: vi.fn<() => unknown>(), record: vi.fn<() => unknown>() };
+const byoLlm = { getActiveDecrypted: vi.fn<() => unknown>() };
+const byoClient = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 
 const USER = 'user-1';
 const NOTE = { id: 'note-1', reviewSummary: 'Earlier context.' };
@@ -41,6 +45,8 @@ async function buildService(): Promise<ReviewsService> {
       if (token === PrismaService) return prisma;
       if (token === LlmService) return llm;
       if (token === UsageService) return usage;
+      if (token === ByoLlmService) return byoLlm;
+      if (token === ByoLlmClientService) return byoClient;
       return undefined;
     })
     .compile();
@@ -65,6 +71,9 @@ beforeEach(() => {
   llm.ask.mockReset();
   usage.ensureQuota.mockReset().mockResolvedValue(undefined);
   usage.record.mockReset().mockResolvedValue(undefined);
+  byoLlm.getActiveDecrypted.mockReset().mockResolvedValue(null);
+  byoClient.review.mockReset();
+  byoClient.ask.mockReset();
 });
 
 describe('ReviewsService.create - ownership and quota', () => {
@@ -253,6 +262,157 @@ describe('ReviewsService.create - Ask AI', () => {
 
     await expect(service.create(USER, { ...askDto, text: longText })).rejects.toThrow(
       BadRequestException,
+    );
+  });
+});
+
+describe('ReviewsService.create - BYO cloud', () => {
+  const byoConfig = {
+    enabled: true,
+    providerType: 'ANTHROPIC' as const,
+    baseUrl: 'https://api.anthropic.com',
+    model: 'claude-3-5-sonnet',
+    apiKey: 'sk-user-key',
+  };
+
+  it('skips the quota check and calls the BYO client instead of the built-in model', async () => {
+    byoLlm.getActiveDecrypted.mockResolvedValue(byoConfig);
+    byoClient.review.mockResolvedValue(emptyOutput);
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(usage.ensureQuota).not.toHaveBeenCalled();
+    expect(llm.review).not.toHaveBeenCalled();
+    expect(byoClient.review).toHaveBeenCalledWith(
+      byoConfig,
+      expect.objectContaining({ noteSummary: 'Earlier context.' }),
+    );
+  });
+
+  it('does not meter a BYO call', async () => {
+    byoLlm.getActiveDecrypted.mockResolvedValue(byoConfig);
+    byoClient.review.mockResolvedValue(findingOutput);
+    prisma.review.create.mockResolvedValue({ id: 'r1', kind: 'AUTO' });
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(usage.record).not.toHaveBeenCalled();
+  });
+
+  it('saves a BYO review with source BYO_CLOUD', async () => {
+    byoLlm.getActiveDecrypted.mockResolvedValue(byoConfig);
+    byoClient.review.mockResolvedValue(findingOutput);
+    prisma.review.create.mockResolvedValue({ id: 'r1', kind: 'AUTO' });
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(prisma.review.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ source: 'BYO_CLOUD' }) }),
+    );
+  });
+
+  it('does not cap a MANUAL selection over 256 words when BYO is active', async () => {
+    byoLlm.getActiveDecrypted.mockResolvedValue(byoConfig);
+    byoClient.review.mockResolvedValue(emptyOutput);
+    const service = await buildService();
+    const longText = Array.from({ length: 300 }, (_, i) => `word${i}`).join(' ');
+
+    await expect(
+      service.create(USER, { ...autoDto, kind: 'MANUAL', text: longText }),
+    ).resolves.toBeTruthy();
+  });
+});
+
+describe('ReviewsService.createLocal', () => {
+  const localAutoDto: CreateLocalReviewDto = {
+    kind: 'AUTO',
+    noteId: NOTE.id,
+    anchorFrom: 0,
+    anchorTo: 20,
+    text: 'Some paragraph of text that was just written.',
+    types: ['FACT_CHECK'],
+    output: emptyOutput,
+  };
+
+  it('throws NotFoundException for a note the user does not own', async () => {
+    prisma.note.findFirst.mockResolvedValue(null);
+    const service = await buildService();
+
+    await expect(service.createLocal(USER, localAutoDto)).rejects.toThrow(NotFoundException);
+  });
+
+  it('never checks quota or calls either LLM client', async () => {
+    const service = await buildService();
+
+    await service.createLocal(USER, localAutoDto);
+
+    expect(usage.ensureQuota).not.toHaveBeenCalled();
+    expect(usage.record).not.toHaveBeenCalled();
+    expect(llm.review).not.toHaveBeenCalled();
+    expect(byoClient.review).not.toHaveBeenCalled();
+  });
+
+  it('does not save a review row when every category is empty', async () => {
+    const service = await buildService();
+
+    const result = await service.createLocal(USER, localAutoDto);
+
+    expect(result.review).toBeNull();
+    expect(prisma.review.create).not.toHaveBeenCalled();
+  });
+
+  it('saves a BYO_LOCAL review row when there is a finding', async () => {
+    prisma.review.create.mockResolvedValue({ id: 'r1', kind: 'AUTO' });
+    const service = await buildService();
+
+    const result = await service.createLocal(USER, { ...localAutoDto, output: findingOutput });
+
+    expect(result.review).not.toBeNull();
+    expect(prisma.review.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ source: 'BYO_LOCAL' }) }),
+    );
+  });
+
+  it('advances the checkpoint for AUTO but not MANUAL', async () => {
+    const service = await buildService();
+
+    await service.createLocal(USER, { ...localAutoDto, anchorTo: 42 });
+    expect(prisma.note.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ reviewCheckpoint: 42 }) }),
+    );
+
+    prisma.note.update.mockClear();
+    await service.createLocal(USER, { ...localAutoDto, kind: 'MANUAL' });
+    expect(prisma.note.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ reviewCheckpoint: expect.anything() }),
+      }),
+    );
+  });
+
+  it('always saves an Ask AI review', async () => {
+    prisma.review.create.mockResolvedValue({ id: 'r2', kind: 'ASK' });
+    const service = await buildService();
+    const askDto: CreateLocalReviewDto = {
+      kind: 'ASK',
+      noteId: NOTE.id,
+      anchorFrom: 0,
+      anchorTo: 10,
+      text: 'The selected sentence.',
+      question: 'Is this accurate?',
+      output: { answer: ['Yes, that is accurate.'], summary: 'Updated summary.' },
+    };
+
+    const result = await service.createLocal(USER, askDto);
+
+    expect(result.review).not.toBeNull();
+    expect(prisma.review.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ source: 'BYO_LOCAL', kind: 'ASK' }),
+      }),
     );
   });
 });

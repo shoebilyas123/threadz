@@ -63,5 +63,17 @@ describe('loadEnv', () => {
     const env = loadEnv(valid);
     expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
     expect(env.RESEND_API_KEY).toBeUndefined();
+    expect(env.BYO_ENCRYPTION_KEY).toBeUndefined();
+  });
+
+  it('accepts a base64 32-byte BYO_ENCRYPTION_KEY and rejects a malformed one', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    expect(loadEnv({ ...valid, BYO_ENCRYPTION_KEY: key }).BYO_ENCRYPTION_KEY).toBe(key);
+    expect(() => loadEnv({ ...valid, BYO_ENCRYPTION_KEY: 'not-base64!!' })).toThrow(
+      /BYO_ENCRYPTION_KEY/,
+    );
+    expect(() =>
+      loadEnv({ ...valid, BYO_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') }),
+    ).toThrow(/BYO_ENCRYPTION_KEY/);
   });
 });

@@ -1,4 +1,4 @@
-import { REVIEW_TYPES } from '@brainstormer/shared';
+import { REVIEW_TYPES, askOutputSchema, reviewOutputSchema } from '@brainstormer/shared';
 import { z } from 'zod';
 
 const anchorFields = {
@@ -32,3 +32,33 @@ export const createReviewSchema = z
   });
 
 export type CreateReviewDto = z.infer<typeof createReviewSchema>;
+
+// A local BYO review: the browser already called the user's own local LLM and validated the
+// output against these same schemas - the server re-validates rather than trusting the client.
+export const createLocalReviewSchema = z
+  .discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('AUTO'),
+      ...anchorFields,
+      types: z.array(z.enum(REVIEW_TYPES)).min(1),
+      output: reviewOutputSchema,
+    }),
+    z.object({
+      kind: z.literal('MANUAL'),
+      ...anchorFields,
+      types: z.array(z.enum(REVIEW_TYPES)).min(1),
+      output: reviewOutputSchema,
+    }),
+    z.object({
+      kind: z.literal('ASK'),
+      ...anchorFields,
+      question: z.string().trim().min(1).max(500),
+      output: askOutputSchema,
+    }),
+  ])
+  .refine((value) => value.anchorTo > value.anchorFrom, {
+    message: 'anchorTo must be after anchorFrom',
+    path: ['anchorTo'],
+  });
+
+export type CreateLocalReviewDto = z.infer<typeof createLocalReviewSchema>;

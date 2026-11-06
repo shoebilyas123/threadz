@@ -1,10 +1,16 @@
 import { api } from '@/globals';
-import { AUTO_REVIEW_MIN_NEW_WORDS, countWords, type ReviewSettings } from '@brainstormer/shared';
+import { Hooks as LlmSettingsHooks, lib as llmSettingsLib } from '@/llm-settings';
+import {
+  AUTO_REVIEW_MIN_NEW_WORDS,
+  countWords,
+  isLocalUrl,
+  type ReviewSettings,
+} from '@brainstormer/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
-import { useEffect, useRef, useState } from 'react';
+import { type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { createReview, reviewsKey, usageKey } from '../api/reviews';
+import { createLocalReview, createReview, reviewsKey, usageKey } from '../api/reviews';
 import {
   addReviewAnchor,
   getReviewAnchorsState,
@@ -16,20 +22,24 @@ import {
  * Drives the Auto review loop: every interval, reviews the new text since the last checkpoint
  * (skipping when there isn't enough of it or a call is already in flight), highlights it while
  * waiting, then saves the anchor and advances the checkpoint on success. Pauses on a 402 from
- * the quota check rather than retrying.
+ * the quota check rather than retrying. When a local BYO provider is enabled, the call runs in
+ * this browser instead of the server, using and then updating the shared rolling summary.
  * @param editor The note's editor instance, or null while it isn't mounted yet.
  * @param noteId The note being reviewed.
  * @param settings The user's review settings, or null while they're loading.
+ * @param summaryRef The note's current rolling summary, shared with Manual/Ask AI calls.
  * @returns Whether the loop is paused for quota, and a function to resume it.
  */
 export function useAutoReview(
   editor: Editor | null,
   noteId: string,
   settings: ReviewSettings | null,
+  summaryRef: MutableRefObject<string | null>,
 ) {
   const queryClient = useQueryClient();
   const [paused, setPaused] = useState(false);
   const inFlight = useRef(false);
+  const { data: byoConfig } = LlmSettingsHooks.useByoConfig();
 
   useEffect(() => {
     if (!editor || !settings || settings.mode !== 'AUTO' || paused) return undefined;
@@ -48,16 +58,33 @@ export function useAutoReview(
 
       inFlight.current = true;
       setPendingRange(editor, { from: checkpoint, to: end });
+      const local = byoConfig?.enabled && isLocalUrl(byoConfig.baseUrl) ? byoConfig : null;
 
       try {
-        const result = await createReview({
-          noteId,
-          kind: 'AUTO',
-          anchorFrom: checkpoint,
-          anchorTo: end,
-          text,
-          types: settings.types,
-        });
+        const result = local
+          ? await createLocalReview({
+              noteId,
+              kind: 'AUTO',
+              anchorFrom: checkpoint,
+              anchorTo: end,
+              text,
+              types: settings.types,
+              output: await llmSettingsLib.callLocalReview(local, {
+                noteSummary: summaryRef.current,
+                text,
+                types: settings.types,
+              }),
+            })
+          : await createReview({
+              noteId,
+              kind: 'AUTO',
+              anchorFrom: checkpoint,
+              anchorTo: end,
+              text,
+              types: settings.types,
+            });
+
+        summaryRef.current = result.summary;
         setReviewCheckpoint(editor, end);
         if (result.review) {
           addReviewAnchor(editor, { reviewId: result.review.id, from: checkpoint, to: end });
@@ -68,6 +95,9 @@ export function useAutoReview(
         if (error instanceof api.ApiError && error.status === 402) {
           setPaused(true);
           toast.error('Monthly review limit reached');
+        } else if (local && !(error instanceof api.ApiError)) {
+          // Thrown by the browser's own call to the local provider, not by our API - show why.
+          toast.error(error instanceof Error ? error.message : 'Local review failed, will retry');
         } else {
           toast.error('Auto-review failed, will retry');
         }
@@ -79,7 +109,7 @@ export function useAutoReview(
 
     const interval = setInterval(() => void tick(), settings.intervalSec * 1000);
     return () => clearInterval(interval);
-  }, [editor, noteId, settings, paused, queryClient]);
+  }, [editor, noteId, settings, paused, queryClient, byoConfig, summaryRef]);
 
   return { paused, resume: () => setPaused(false) };
 }

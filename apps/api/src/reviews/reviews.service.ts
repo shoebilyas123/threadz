@@ -7,10 +7,12 @@ import {
   reviewUnits,
 } from '@brainstormer/shared';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { LlmService } from '../llm/llm.service.js';
+import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
+import { ByoLlmService, type DecryptedByoConfig } from '../byo-llm/byo-llm.service.js';
+import { LlmService, type LlmCallResult } from '../llm/llm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsageService } from '../usage/usage.service.js';
-import type { CreateReviewDto } from './reviews.dto.js';
+import type { CreateLocalReviewDto, CreateReviewDto } from './reviews.dto.js';
 
 export interface ReviewRow {
   id: string;
@@ -47,7 +49,25 @@ export class ReviewsService {
     private readonly prisma: PrismaService,
     private readonly llm: LlmService,
     private readonly usage: UsageService,
+    private readonly byoLlm: ByoLlmService,
+    private readonly byoClient: ByoLlmClientService,
   ) {}
+
+  /**
+   * Runs either the user's BYO cloud provider (when configured and enabled) or the built-in
+   * model, returning a uniform result shape either way.
+   */
+  private async runLlm<T>(
+    byoConfig: DecryptedByoConfig | null,
+    byoCall: (config: DecryptedByoConfig) => Promise<T>,
+    builtInCall: () => Promise<LlmCallResult<T>>,
+  ): Promise<LlmCallResult<T>> {
+    if (byoConfig) {
+      const output = await byoCall(byoConfig);
+      return { output, inputTokens: 0, outputTokens: 0, model: byoConfig.model };
+    }
+    return builtInCall();
+  }
 
   private async assertOwnedNote(
     userId: string,
@@ -79,8 +99,10 @@ export class ReviewsService {
   }
 
   /**
-   * Runs a built-in review or Ask AI call against a piece of a note's text, meters it, and
-   * saves the result - unless a plain review found nothing worth showing.
+   * Runs a review or Ask AI call against a piece of a note's text and saves the result - unless
+   * a plain review found nothing worth showing. Uses the user's BYO cloud provider when one is
+   * configured and enabled (no word cap, no metering); otherwise the built-in model (256-word
+   * cap on anything but AUTO, metered against the user's quota).
    * @param userId The owner of the note.
    * @param dto The anchored text, its kind, and either the review types or the question asked.
    * @returns The saved review (null when a review found nothing) and the updated note summary.
@@ -90,28 +112,36 @@ export class ReviewsService {
    */
   async create(userId: string, dto: CreateReviewDto): Promise<CreateReviewResult> {
     const note = await this.assertOwnedNote(userId, dto.noteId);
+    const byoConfig = await this.byoLlm.getActiveDecrypted(userId);
 
     const words = countWords(dto.text);
-    if (dto.kind !== 'AUTO' && words > MANUAL_REVIEW_WORD_LIMIT) {
+    if (!byoConfig && dto.kind !== 'AUTO' && words > MANUAL_REVIEW_WORD_LIMIT) {
       throw new BadRequestException(`Select ${MANUAL_REVIEW_WORD_LIMIT} words or fewer`);
     }
 
     const units = reviewUnits(words);
-    await this.usage.ensureQuota(userId);
+    if (!byoConfig) await this.usage.ensureQuota(userId);
+    const source = byoConfig ? 'BYO_CLOUD' : 'BUILT_IN';
 
     if (dto.kind === 'ASK') {
-      const call = await this.llm.ask({
-        noteSummary: note.reviewSummary,
-        text: dto.text,
-        question: dto.question,
-      });
+      const call = await this.runLlm(
+        byoConfig,
+        (config) =>
+          this.byoClient.ask(config, {
+            noteSummary: note.reviewSummary,
+            text: dto.text,
+            question: dto.question,
+          }),
+        () =>
+          this.llm.ask({ noteSummary: note.reviewSummary, text: dto.text, question: dto.question }),
+      );
 
       const saved = await this.prisma.review.create({
         data: {
           noteId: dto.noteId,
           userId,
           kind: 'ASK',
-          source: 'BUILT_IN',
+          source,
           anchorFrom: dto.anchorFrom,
           anchorTo: dto.anchorTo,
           reviewedText: dto.text,
@@ -124,14 +154,16 @@ export class ReviewsService {
       });
 
       await Promise.all([
-        this.usage.record({
-          userId,
-          reviewId: saved.id,
-          units,
-          inputTokens: call.inputTokens,
-          outputTokens: call.outputTokens,
-          model: call.model,
-        }),
+        byoConfig
+          ? Promise.resolve()
+          : this.usage.record({
+              userId,
+              reviewId: saved.id,
+              units,
+              inputTokens: call.inputTokens,
+              outputTokens: call.outputTokens,
+              model: call.model,
+            }),
         this.prisma.note.update({
           where: { id: dto.noteId },
           data: { reviewSummary: call.output.summary },
@@ -141,11 +173,16 @@ export class ReviewsService {
       return { review: saved as ReviewRow, summary: call.output.summary };
     }
 
-    const call = await this.llm.review({
-      noteSummary: note.reviewSummary,
-      text: dto.text,
-      types: dto.types,
-    });
+    const call = await this.runLlm(
+      byoConfig,
+      (config) =>
+        this.byoClient.review(config, {
+          noteSummary: note.reviewSummary,
+          text: dto.text,
+          types: dto.types,
+        }),
+      () => this.llm.review({ noteSummary: note.reviewSummary, text: dto.text, types: dto.types }),
+    );
 
     const empty = isEmptyReviewOutput(call.output);
     let saved: ReviewRow | null = null;
@@ -156,7 +193,7 @@ export class ReviewsService {
           noteId: dto.noteId,
           userId,
           kind: dto.kind,
-          source: 'BUILT_IN',
+          source,
           anchorFrom: dto.anchorFrom,
           anchorTo: dto.anchorTo,
           reviewedText: dto.text,
@@ -170,14 +207,16 @@ export class ReviewsService {
     }
 
     await Promise.all([
-      this.usage.record({
-        userId,
-        reviewId: saved?.id ?? null,
-        units,
-        inputTokens: call.inputTokens,
-        outputTokens: call.outputTokens,
-        model: call.model,
-      }),
+      byoConfig
+        ? Promise.resolve()
+        : this.usage.record({
+            userId,
+            reviewId: saved?.id ?? null,
+            units,
+            inputTokens: call.inputTokens,
+            outputTokens: call.outputTokens,
+            model: call.model,
+          }),
       this.prisma.note.update({
         where: { id: dto.noteId },
         data: {
@@ -188,5 +227,78 @@ export class ReviewsService {
     ]);
 
     return { review: saved, summary: call.output.summary };
+  }
+
+  /**
+   * Saves a review the browser already ran against a local BYO provider (Ollama/LM Studio) -
+   * the server has no network path to the user's own machine, so it never calls the model
+   * itself here. No word cap, no metering, same empty-output and checkpoint rules as `create`.
+   * @param userId The owner of the note.
+   * @param dto The anchored text, its kind, and the already-computed, schema-validated output.
+   * @returns The saved review (null when a review found nothing) and the updated note summary.
+   * @throws NotFoundException when the note does not exist.
+   */
+  async createLocal(userId: string, dto: CreateLocalReviewDto): Promise<CreateReviewResult> {
+    await this.assertOwnedNote(userId, dto.noteId);
+    const words = countWords(dto.text);
+    const units = reviewUnits(words);
+
+    if (dto.kind === 'ASK') {
+      const saved = await this.prisma.review.create({
+        data: {
+          noteId: dto.noteId,
+          userId,
+          kind: 'ASK',
+          source: 'BYO_LOCAL',
+          anchorFrom: dto.anchorFrom,
+          anchorTo: dto.anchorTo,
+          reviewedText: dto.text,
+          question: dto.question,
+          output: dto.output,
+          words,
+          units,
+        },
+        select: SELECT,
+      });
+
+      await this.prisma.note.update({
+        where: { id: dto.noteId },
+        data: { reviewSummary: dto.output.summary },
+      });
+
+      return { review: saved as ReviewRow, summary: dto.output.summary };
+    }
+
+    const empty = isEmptyReviewOutput(dto.output);
+    let saved: ReviewRow | null = null;
+
+    if (!empty) {
+      const row = await this.prisma.review.create({
+        data: {
+          noteId: dto.noteId,
+          userId,
+          kind: dto.kind,
+          source: 'BYO_LOCAL',
+          anchorFrom: dto.anchorFrom,
+          anchorTo: dto.anchorTo,
+          reviewedText: dto.text,
+          output: dto.output,
+          words,
+          units,
+        },
+        select: SELECT,
+      });
+      saved = row as ReviewRow;
+    }
+
+    await this.prisma.note.update({
+      where: { id: dto.noteId },
+      data: {
+        reviewSummary: dto.output.summary,
+        ...(dto.kind === 'AUTO' ? { reviewCheckpoint: dto.anchorTo } : {}),
+      },
+    });
+
+    return { review: saved, summary: dto.output.summary };
   }
 }
