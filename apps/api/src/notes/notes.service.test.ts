@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -86,6 +86,39 @@ describe('NotesService.update', () => {
     expect(prisma.note.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ version: { increment: 1 } }) }),
     );
+  });
+
+  it('does not require a version to rename a note', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'New', folderId: 'f1', version: 6 });
+
+    const service = await buildService();
+    await expect(service.update(USER, 'n1', { name: 'New' })).resolves.toMatchObject({
+      version: 6,
+    });
+  });
+
+  it('saves new content when the sent version matches the stored one', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: 'f1', version: 6 });
+
+    const service = await buildService();
+    const result = await service.update(USER, 'n1', { content: '# Hello', version: 5 });
+
+    expect(result.version).toBe(6);
+    expect(prisma.note.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ content: '# Hello' }) }),
+    );
+  });
+
+  it('rejects a content save against a stale version', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    const service = await buildService();
+
+    await expect(service.update(USER, 'n1', { content: '# Hello', version: 4 })).rejects.toThrow(
+      ConflictException,
+    );
+    expect(prisma.note.update).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateNoteDto, UpdateNoteDto } from './notes.dto.js';
 
@@ -62,28 +67,36 @@ export class NotesService {
   }
 
   /**
-   * Renames and/or moves a note the user owns.
+   * Renames, moves and/or rewrites the content of a note the user owns.
    * @param userId The owner.
    * @param id The note to change.
-   * @param dto The fields to change.
-   * @returns The updated note.
+   * @param dto The fields to change. `version` is required alongside `content` and is checked
+   *   against the stored version, so a save from a stale editor is rejected rather than silently
+   *   overwriting a newer one.
+   * @returns The updated note, with its new version.
    * @throws NotFoundException when the note does not exist.
    * @throws BadRequestException when the target folder does not exist or belongs to someone else.
+   * @throws ConflictException when `content` is sent with a `version` that is no longer current.
    */
   async update(userId: string, id: string, dto: UpdateNoteDto): Promise<NoteRow> {
     const existing = await this.prisma.note.findFirst({
       where: { id, userId },
-      select: { id: true },
+      select: { id: true, version: true },
     });
     if (!existing) throw new NotFoundException('Not found');
 
     if (dto.folderId !== undefined) await this.assertOwnedFolder(userId, dto.folderId);
+
+    if (dto.content !== undefined && dto.version !== existing.version) {
+      throw new ConflictException('This note changed elsewhere');
+    }
 
     return this.prisma.note.update({
       where: { id },
       data: {
         ...(dto.name === undefined ? {} : { name: dto.name }),
         ...(dto.folderId === undefined ? {} : { folderId: dto.folderId }),
+        ...(dto.content === undefined ? {} : { content: dto.content }),
         version: { increment: 1 },
       },
       select: SUMMARY_SELECT,
