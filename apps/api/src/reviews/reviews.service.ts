@@ -1,0 +1,192 @@
+import {
+  type AskOutput,
+  type ReviewOutput,
+  MANUAL_REVIEW_WORD_LIMIT,
+  countWords,
+  isEmptyReviewOutput,
+  reviewUnits,
+} from '@brainstormer/shared';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { LlmService } from '../llm/llm.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { UsageService } from '../usage/usage.service.js';
+import type { CreateReviewDto } from './reviews.dto.js';
+
+export interface ReviewRow {
+  id: string;
+  kind: string;
+  source: string;
+  anchorFrom: number;
+  anchorTo: number;
+  reviewedText: string;
+  question: string | null;
+  output: ReviewOutput | AskOutput;
+  createdAt: Date;
+}
+
+export interface CreateReviewResult {
+  review: ReviewRow | null;
+  summary: string;
+}
+
+const SELECT = {
+  id: true,
+  kind: true,
+  source: true,
+  anchorFrom: true,
+  anchorTo: true,
+  reviewedText: true,
+  question: true,
+  output: true,
+  createdAt: true,
+} as const;
+
+@Injectable()
+export class ReviewsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly llm: LlmService,
+    private readonly usage: UsageService,
+  ) {}
+
+  private async assertOwnedNote(
+    userId: string,
+    noteId: string,
+  ): Promise<{ id: string; reviewSummary: string | null }> {
+    const note = await this.prisma.note.findFirst({
+      where: { id: noteId, userId },
+      select: { id: true, reviewSummary: true },
+    });
+    if (!note) throw new NotFoundException('Not found');
+    return note;
+  }
+
+  /**
+   * Lists every saved review/comment for a note the user owns, oldest first.
+   * @param userId The owner.
+   * @param noteId The note to list reviews for.
+   * @returns The note's saved reviews.
+   * @throws NotFoundException when the note does not exist.
+   */
+  async list(userId: string, noteId: string): Promise<ReviewRow[]> {
+    await this.assertOwnedNote(userId, noteId);
+    const rows = await this.prisma.review.findMany({
+      where: { noteId },
+      orderBy: { createdAt: 'asc' },
+      select: SELECT,
+    });
+    return rows as ReviewRow[];
+  }
+
+  /**
+   * Runs a built-in review or Ask AI call against a piece of a note's text, meters it, and
+   * saves the result - unless a plain review found nothing worth showing.
+   * @param userId The owner of the note.
+   * @param dto The anchored text, its kind, and either the review types or the question asked.
+   * @returns The saved review (null when a review found nothing) and the updated note summary.
+   * @throws NotFoundException when the note does not exist.
+   * @throws BadRequestException when a manual selection exceeds the built-in word cap.
+   * @throws HttpException 402 when the user's review quota for this cycle is exhausted.
+   */
+  async create(userId: string, dto: CreateReviewDto): Promise<CreateReviewResult> {
+    const note = await this.assertOwnedNote(userId, dto.noteId);
+
+    const words = countWords(dto.text);
+    if (dto.kind !== 'AUTO' && words > MANUAL_REVIEW_WORD_LIMIT) {
+      throw new BadRequestException(`Select ${MANUAL_REVIEW_WORD_LIMIT} words or fewer`);
+    }
+
+    const units = reviewUnits(words);
+    await this.usage.ensureQuota(userId);
+
+    if (dto.kind === 'ASK') {
+      const call = await this.llm.ask({
+        noteSummary: note.reviewSummary,
+        text: dto.text,
+        question: dto.question,
+      });
+
+      const saved = await this.prisma.review.create({
+        data: {
+          noteId: dto.noteId,
+          userId,
+          kind: 'ASK',
+          source: 'BUILT_IN',
+          anchorFrom: dto.anchorFrom,
+          anchorTo: dto.anchorTo,
+          reviewedText: dto.text,
+          question: dto.question,
+          output: call.output,
+          words,
+          units,
+        },
+        select: SELECT,
+      });
+
+      await Promise.all([
+        this.usage.record({
+          userId,
+          reviewId: saved.id,
+          units,
+          inputTokens: call.inputTokens,
+          outputTokens: call.outputTokens,
+          model: call.model,
+        }),
+        this.prisma.note.update({
+          where: { id: dto.noteId },
+          data: { reviewSummary: call.output.summary },
+        }),
+      ]);
+
+      return { review: saved as ReviewRow, summary: call.output.summary };
+    }
+
+    const call = await this.llm.review({
+      noteSummary: note.reviewSummary,
+      text: dto.text,
+      types: dto.types,
+    });
+
+    const empty = isEmptyReviewOutput(call.output);
+    let saved: ReviewRow | null = null;
+
+    if (!empty) {
+      const row = await this.prisma.review.create({
+        data: {
+          noteId: dto.noteId,
+          userId,
+          kind: dto.kind,
+          source: 'BUILT_IN',
+          anchorFrom: dto.anchorFrom,
+          anchorTo: dto.anchorTo,
+          reviewedText: dto.text,
+          output: call.output,
+          words,
+          units,
+        },
+        select: SELECT,
+      });
+      saved = row as ReviewRow;
+    }
+
+    await Promise.all([
+      this.usage.record({
+        userId,
+        reviewId: saved?.id ?? null,
+        units,
+        inputTokens: call.inputTokens,
+        outputTokens: call.outputTokens,
+        model: call.model,
+      }),
+      this.prisma.note.update({
+        where: { id: dto.noteId },
+        data: {
+          reviewSummary: call.output.summary,
+          ...(dto.kind === 'AUTO' ? { reviewCheckpoint: dto.anchorTo } : {}),
+        },
+      }),
+    ]);
+
+    return { review: saved, summary: call.output.summary };
+  }
+}

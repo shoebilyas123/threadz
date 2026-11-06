@@ -13,6 +13,8 @@ import { HealthModule } from './health/health.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { NotesModule } from './notes/notes.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
+import { UsageModule } from './usage/usage.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 
@@ -33,6 +35,8 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     FoldersModule,
     NotesModule,
     WorkspaceModule,
+    UsageModule,
+    ReviewsModule,
     HealthModule,
   ],
   providers: [
