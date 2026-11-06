@@ -1,7 +1,8 @@
+import { components as reviews } from '@/reviews';
 import { api as workspaceApi } from '@/workspace';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Editor as TiptapEditor } from '@tiptap/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { noteKey } from '../api/notes';
@@ -28,6 +29,7 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
   const [title, setTitle] = useState(note.name);
   const [editor, setEditor] = useState<TiptapEditor | null>(null);
   const [resetKey, setResetKey] = useState(0);
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
 
   const autosave = useAutosave({
     noteId,
@@ -68,12 +70,18 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
 
       <NoteTitleInput value={title} onCommit={(name) => void handleRename(name)} />
 
-      <div className="mt-6 flex-1">
+      <div ref={editorContainerRef} className="relative mt-6 flex-1">
         <NoteEditor
           key={resetKey}
           initialContent={note.content}
           onChange={autosave.scheduleSave}
           onEditor={setEditor}
+        />
+        <reviews.NoteReviews
+          editor={editor}
+          noteId={noteId}
+          reviewCheckpoint={note.reviewCheckpoint}
+          containerRef={editorContainerRef}
         />
       </div>
 

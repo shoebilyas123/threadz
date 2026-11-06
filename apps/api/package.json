@@ -15,6 +15,7 @@
     "studio": "prisma studio"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.6.0",
     "@azure/storage-blob": "12.34.0",
     "@brainstormer/shared": "workspace:*",
     "@nestjs/common": "12.3.3",

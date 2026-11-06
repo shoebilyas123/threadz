@@ -42,7 +42,11 @@
         "node": true
       },
       "rules": {
-        "typescript/consistent-type-imports": "off"
+        "typescript/consistent-type-imports": "off",
+        "eslint/no-underscore-dangle": [
+          "error",
+          { "allow": ["_sum", "_count", "_avg", "_min", "_max"] }
+        ]
       }
     },
     {

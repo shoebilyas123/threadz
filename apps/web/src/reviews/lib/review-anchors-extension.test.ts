@@ -1,0 +1,192 @@
+import { Editor } from '@tiptap/core';
+import { Document } from '@tiptap/extension-document';
+import { Paragraph } from '@tiptap/extension-paragraph';
+import { Text } from '@tiptap/extension-text';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  ReviewAnchorsExtension,
+  addReviewAnchor,
+  getReviewAnchorsState,
+  seedReviewAnchors,
+  setPendingRange,
+  setReviewCheckpoint,
+} from './review-anchors-extension';
+
+let editor: Editor | undefined;
+
+function createEditor(content: string): Editor {
+  editor = new Editor({
+    extensions: [Document, Paragraph, Text, ReviewAnchorsExtension],
+    content: `<p>${content}</p>`,
+  });
+  return editor;
+}
+
+afterEach(() => {
+  editor?.destroy();
+  editor = undefined;
+});
+
+describe('ReviewAnchorsExtension - checkpoint', () => {
+  it('starts at 0 and moves to wherever setReviewCheckpoint sets it', () => {
+    const e = createEditor('Hello world');
+    expect(getReviewAnchorsState(e)?.checkpoint).toBe(0);
+
+    setReviewCheckpoint(e, 6);
+    expect(getReviewAnchorsState(e)?.checkpoint).toBe(6);
+  });
+
+  it('shifts forward when text is inserted before it', () => {
+    const e = createEditor('Hello world');
+    setReviewCheckpoint(e, 6);
+
+    e.chain().setTextSelection(1).insertContent('Hi! ').run();
+
+    expect(getReviewAnchorsState(e)?.checkpoint).toBe(6 + 'Hi! '.length);
+  });
+});
+
+describe('ReviewAnchorsExtension - pending highlight', () => {
+  it('is null until set, and clears when set back to null', () => {
+    const e = createEditor('Hello world');
+    expect(getReviewAnchorsState(e)?.pending).toBeNull();
+
+    setPendingRange(e, { from: 1, to: 6 });
+    expect(getReviewAnchorsState(e)?.pending).toEqual({ from: 1, to: 6 });
+
+    setPendingRange(e, null);
+    expect(getReviewAnchorsState(e)?.pending).toBeNull();
+  });
+
+  it('grows when text is inserted in the middle of the pending range', () => {
+    const e = createEditor('Hello world');
+    setPendingRange(e, { from: 1, to: 12 });
+
+    e.chain().setTextSelection(6).insertContent('there ').run();
+
+    const pending = getReviewAnchorsState(e)?.pending;
+    expect(pending).toEqual({ from: 1, to: 18 });
+  });
+});
+
+describe('ReviewAnchorsExtension - saved anchors', () => {
+  it('tracks a newly added anchor at the given range', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 });
+
+    expect(getReviewAnchorsState(e)?.anchors).toEqual([
+      { reviewId: 'r1', from: 1, to: 6, removed: false },
+    ]);
+  });
+
+  it('shifts an anchor when text is added before it, keeping its own range intact', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 7, to: 12 }); // "world"
+
+    e.chain().setTextSelection(1).insertContent('Oh, ').run();
+
+    const anchor = getReviewAnchorsState(e)?.anchors[0];
+    expect(anchor).toMatchObject({ from: 7 + 4, to: 12 + 4, removed: false });
+  });
+
+  it('is unaffected by edits after it', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 }); // "Hello"
+
+    e.chain().setTextSelection(12).insertContent('!').run();
+
+    expect(getReviewAnchorsState(e)?.anchors[0]).toMatchObject({ from: 1, to: 6, removed: false });
+  });
+
+  it('grows when text is typed inside the anchored range', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 }); // "Hello"
+
+    e.chain().setTextSelection(3).insertContent('XX').run(); // inside "Hello"
+
+    expect(getReviewAnchorsState(e)?.anchors[0]).toMatchObject({
+      from: 1,
+      to: 8,
+      removed: false,
+    });
+  });
+
+  it('shrinks but survives when part of the anchored text is deleted', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 }); // "Hello"
+
+    e.chain().deleteRange({ from: 2, to: 4 }).run(); // delete "el"
+
+    expect(getReviewAnchorsState(e)?.anchors[0]).toMatchObject({
+      from: 1,
+      to: 4,
+      removed: false,
+    });
+  });
+
+  it('marks an anchor removed, pinned at the deletion point, when its text is fully deleted', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 }); // "Hello"
+
+    e.chain().deleteRange({ from: 1, to: 6 }).run();
+
+    const anchor = getReviewAnchorsState(e)?.anchors[0];
+    expect(anchor?.removed).toBe(true);
+    expect(anchor?.from).toBe(anchor?.to);
+  });
+
+  it('keeps a removed anchor pinned at the same point through further edits', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 });
+    e.chain().deleteRange({ from: 1, to: 6 }).run();
+    const collapsedAt = getReviewAnchorsState(e)?.anchors[0]?.from;
+
+    e.chain()
+      .setTextSelection(collapsedAt ?? 1)
+      .insertContent('New start. ')
+      .run();
+
+    const anchor = getReviewAnchorsState(e)?.anchors[0];
+    expect(anchor?.removed).toBe(true);
+    expect(anchor?.from).toBe(anchor?.to);
+  });
+
+  it('tracks multiple independent anchors through the same edit', () => {
+    const e = createEditor('one two three');
+    addReviewAnchor(e, { reviewId: 'a', from: 1, to: 4 }); // "one"
+    addReviewAnchor(e, { reviewId: 'b', from: 9, to: 14 }); // "three"
+
+    e.chain().setTextSelection(5).insertContent('TWO-AND-A-HALF ').run();
+
+    const anchors = getReviewAnchorsState(e)?.anchors ?? [];
+    expect(anchors.find((a) => a.reviewId === 'a')).toMatchObject({ from: 1, to: 4 });
+    expect(anchors.find((a) => a.reviewId === 'b')?.from).toBeGreaterThan(9);
+  });
+});
+
+describe('ReviewAnchorsExtension - seeding on load', () => {
+  it('replaces the anchor list with the given saved anchors', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'stale', from: 1, to: 3 });
+
+    seedReviewAnchors(e, [
+      { reviewId: 'r1', from: 1, to: 6 },
+      { reviewId: 'r2', from: 7, to: 12 },
+    ]);
+
+    const anchors = getReviewAnchorsState(e)?.anchors ?? [];
+    expect(anchors.map((a) => a.reviewId)).toEqual(['r1', 'r2']);
+  });
+
+  it('seeded anchors remap correctly on the very next edit', () => {
+    const e = createEditor('Hello world');
+    seedReviewAnchors(e, [{ reviewId: 'r1', from: 7, to: 12 }]); // "world"
+
+    e.chain().setTextSelection(1).insertContent('Say: ').run();
+
+    expect(getReviewAnchorsState(e)?.anchors[0]).toMatchObject({
+      from: 7 + 'Say: '.length,
+      to: 12 + 'Say: '.length,
+    });
+  });
+});

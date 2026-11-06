@@ -1,3 +1,4 @@
+import { lib as reviewsLib } from '@/reviews';
 import { Image } from '@tiptap/extension-image';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
@@ -25,5 +26,6 @@ export function buildEditorExtensions() {
       transformPastedText: true,
       transformCopiedText: true,
     }),
+    reviewsLib.ReviewAnchorsExtension,
   ];
 }

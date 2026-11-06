@@ -25,6 +25,9 @@ export const envSchema = z.object({
   AZURE_STORAGE_CONNECTION_STRING: z.string().min(1),
   AZURE_STORAGE_CONTAINER: z.string().min(1).default('brainstormer'),
   AZURE_BLOB_PUBLIC_URL: z.url().optional(),
+
+  // Unset locally disables built-in reviews with a clear 503, rather than failing to boot.
+  ANTHROPIC_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
