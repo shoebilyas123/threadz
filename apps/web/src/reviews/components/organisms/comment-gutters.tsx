@@ -3,12 +3,18 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { useExpandedReviews } from '../../hooks/use-expanded-reviews';
+import { buildLeaderPath } from '../../lib/leader-path';
 import { layoutComments } from '../../lib/layout-comments';
 import { getReviewAnchorsState } from '../../lib/review-anchors-extension';
 import type { ReviewRecord } from '../../types/review';
 import { CommentCard } from '../molecules/comment-card';
+import { LeaderLines } from '../molecules/leader-lines';
 
 const FALLBACK_HEIGHT = 140;
+// Matches the `calc(100%+2rem)` gutter offset in the card's own className below.
+const GUTTER_GAP_PX = 32;
+// How far down a card's top edge the leader line's far end lands - roughly its header row.
+const CARD_CONNECT_OFFSET_PX = 20;
 
 interface Props {
   editor: Editor;
@@ -17,8 +23,9 @@ interface Props {
 }
 
 /**
- * Positions each review's comment card beside the editor: right gutter first aligned with its
- * anchored text, left on overlap, pushed down when both sides are already occupied there.
+ * Positions each review's comment card beside the editor, alternating left/right in document
+ * order (pushed down within a side on overlap), and draws a leader line from the end of each
+ * scanned text block to its card.
  */
 export function CommentGutters({ editor, reviews, containerRef }: Props) {
   const anchorsState = useEditorState({
@@ -33,13 +40,20 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
   const anchorsById = new Map(
     (anchorsState?.anchors ?? []).map((anchor) => [anchor.reviewId, anchor]),
   );
-  const containerTop = containerRef.current?.getBoundingClientRect().top ?? 0;
+  const containerRect = containerRef.current?.getBoundingClientRect();
+  const containerTop = containerRect?.top ?? 0;
+  const containerLeft = containerRect?.left ?? 0;
+  const containerWidth = containerRect?.width ?? 0;
 
   const items = reviews.flatMap((review) => {
     const anchor = anchorsById.get(review.id);
     if (!anchor) return [];
     const anchorY = editor.view.coordsAtPos(anchor.from).top - containerTop;
-    return [{ review, anchor, anchorY }];
+    // The leader line starts at the end of the scanned text, per the UI reference - distinct
+    // from `anchorY` above, which aligns the card with the block's start.
+    const leaderEnd = editor.view.coordsAtPos(anchor.to);
+    const leaderFrom = { x: leaderEnd.left - containerLeft, y: leaderEnd.top - containerTop };
+    return [{ review, anchor, anchorY, leaderFrom }];
   });
 
   useEffect(() => {
@@ -79,8 +93,22 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
     ).map((placement) => [placement.id, placement]),
   );
 
+  const lines = items.flatMap(({ review, leaderFrom }) => {
+    const placement = placements.get(review.id);
+    if (!placement) return [];
+    const cardEdgeX = placement.side === 'right' ? containerWidth + GUTTER_GAP_PX : -GUTTER_GAP_PX;
+    const path = buildLeaderPath({
+      fromX: leaderFrom.x,
+      fromY: leaderFrom.y,
+      toX: cardEdgeX,
+      toY: placement.top + CARD_CONNECT_OFFSET_PX,
+    });
+    return [{ id: review.id, path }];
+  });
+
   return (
     <>
+      <LeaderLines lines={lines} />
       {items.map(({ review, anchor }) => {
         const placement = placements.get(review.id);
         if (!placement) return null;

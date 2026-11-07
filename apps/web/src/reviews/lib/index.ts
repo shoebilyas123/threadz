@@ -1,3 +1,5 @@
+export { buildLeaderPath } from './leader-path';
+export type { LeaderPathPoint } from './leader-path';
 export { layoutComments } from './layout-comments';
 export type { CommentInput, PlacedComment } from './layout-comments';
 export {
