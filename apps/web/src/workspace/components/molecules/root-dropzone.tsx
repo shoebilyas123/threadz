@@ -8,7 +8,7 @@ export function RootDropzone({ disabled }: { disabled: boolean }) {
     <div
       ref={setNodeRef}
       data-drop-ready={ready ? '' : undefined}
-      className="data-[drop-ready]:bg-primary/10 data-[drop-ready]:outline-primary/40 min-h-10 flex-1 rounded-md data-[drop-ready]:outline-1"
+      className="data-[drop-ready]:bg-primary/10 data-[drop-ready]:outline-primary/40 min-h-10 flex-1 rounded-sm data-[drop-ready]:outline-1"
     />
   );
 }

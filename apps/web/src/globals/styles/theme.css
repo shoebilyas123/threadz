@@ -14,8 +14,8 @@
   --popover: #18181b;
   --popover-foreground: #fafafa;
 
-  --primary: #38bdf8;
-  --primary-foreground: #082f49;
+  --primary: #a78bfa;
+  --primary-foreground: #2e1065;
 
   --secondary: #27272a;
   --secondary-foreground: #fafafa;
@@ -31,14 +31,13 @@
 
   --border: #27272a;
   --input: #27272a;
-  --ring: #38bdf8;
+  --ring: #a78bfa;
 
-  --review-analyzing: rgb(56 189 248 / 0.15);
-  --review-selection: rgb(56 189 248 / 0.25);
-  --review-leader: rgb(56 189 248 / 0.35);
+  --review-analyzing: rgb(167 139 250 / 0.15);
+  --review-selection: rgb(167 139 250 / 0.25);
+  --review-leader: rgb(167 139 250 / 0.35);
 
   --radius: 0.75rem;
-  --radius-card: 1rem;
 
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.65);
   --elevation-floating: 0 12px 32px -10px rgb(0 0 0 / 0.7);
@@ -73,10 +72,11 @@
   --color-review-selection: var(--review-selection);
   --color-review-leader: var(--review-leader);
 
+  /* Flattened on purpose: every size in the scale renders at the same small radius. */
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius-card);
+  --radius-md: var(--radius-sm);
+  --radius-lg: var(--radius-sm);
+  --radius-xl: var(--radius-sm);
 
   --shadow-popover: var(--elevation-popover);
   --shadow-floating: var(--elevation-floating);
@@ -170,7 +170,7 @@
     .review-pending-highlight {
       background-color: var(--review-analyzing);
       border-radius: 2px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' stroke='%2338bdf8' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' stroke='%23a78bfa' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
       background-repeat: repeat-x;
       background-position: bottom left;
       background-size: 16px 6px;

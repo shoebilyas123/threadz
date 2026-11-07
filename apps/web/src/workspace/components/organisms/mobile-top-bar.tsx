@@ -28,7 +28,7 @@ export function MobileTopBar() {
       </components.Sheet>
 
       <span className="flex items-center gap-2 text-sm font-semibold">
-        <span className="bg-review-analyzing text-primary inline-flex size-6 items-center justify-center rounded-md">
+        <span className="bg-review-analyzing text-primary inline-flex size-6 items-center justify-center rounded-sm">
           <Sparkles className="size-3.5" />
         </span>
         Brainstormer

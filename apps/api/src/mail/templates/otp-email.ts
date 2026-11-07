@@ -23,7 +23,7 @@ export function otpEmail(code: string): Email {
     <div style="max-width:420px;margin:0 auto">
       <p style="margin:0 0 24px;font-size:18px;font-weight:600">Brainstormer</p>
       <p style="margin:0 0 16px;color:#a1a1aa;font-size:14px">Your sign-in code:</p>
-      <p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:8px;color:#38bdf8">${code}</p>
+      <p style="margin:0 0 16px;font-size:32px;font-weight:700;letter-spacing:8px;color:#a78bfa">${code}</p>
       <p style="margin:0;color:#a1a1aa;font-size:13px">
         It expires in ${minutes} minutes. If you did not ask for it, ignore this email.
       </p>

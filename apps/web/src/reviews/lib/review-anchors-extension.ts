@@ -106,7 +106,7 @@ export function getReviewAnchorsState(editor: Editor): ReviewAnchorsState | unde
   return reviewAnchorsPluginKey.getState(editor.state);
 }
 
-/** Marks a range as currently being analyzed, driving the sky-blue highlight. Pass null to clear it. */
+/** Marks a range as currently being analyzed, driving the highlight. Pass null to clear it. */
 export function setPendingRange(editor: Editor, range: PendingRange | null): void {
   editor.view.dispatch(
     editor.state.tr.setMeta(reviewAnchorsPluginKey, { type: 'setPending', range }),
