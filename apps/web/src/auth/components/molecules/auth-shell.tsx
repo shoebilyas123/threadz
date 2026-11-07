@@ -14,7 +14,7 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm space-y-8">
         <div className="space-y-3 text-center">
-          <span className="bg-review-analyzing text-primary inline-flex size-12 items-center justify-center rounded-2xl">
+          <span className="bg-review-analyzing text-primary inline-flex size-12 items-center justify-center rounded-sm">
             <Sparkles className="size-6" />
           </span>
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

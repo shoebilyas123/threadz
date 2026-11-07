@@ -79,11 +79,11 @@ export function CommentCard({ review, removed, expanded, onToggleExpand }: Props
         type="button"
         onClick={onToggleExpand}
         aria-expanded={false}
-        className="review-comment-reveal bg-card border-border relative block max-h-[100px] w-full overflow-hidden rounded-xl border p-3 text-left text-sm shadow-popover"
+        className="review-comment-reveal bg-card border-border relative block max-h-[100px] w-full overflow-hidden rounded-sm border p-3 text-left text-sm shadow-popover"
       >
         {header}
         {body}
-        <span className="from-card pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-xl bg-gradient-to-t to-transparent" />
+        <span className="from-card pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-sm bg-gradient-to-t to-transparent" />
       </button>
     );
   }
@@ -91,7 +91,7 @@ export function CommentCard({ review, removed, expanded, onToggleExpand }: Props
   return (
     <div
       aria-expanded={true}
-      className="review-comment-reveal bg-card border-border relative rounded-xl border p-3 text-sm shadow-popover"
+      className="review-comment-reveal bg-card border-border relative rounded-sm border p-3 text-sm shadow-popover"
     >
       <button
         type="button"

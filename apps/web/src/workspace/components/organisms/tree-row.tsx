@@ -86,7 +86,7 @@ export function TreeRow({ item, depth, actions }: TreeRowProps) {
       style={{ paddingLeft: `${depth * 16 + 8}px`, opacity: isDragged ? 0.4 : 1 }}
       data-selected={isSelected ? '' : undefined}
       data-drop-ready={dropReady ? '' : undefined}
-      className="text-foreground/90 hover:bg-accent data-[drop-ready]:bg-primary/15 data-[drop-ready]:outline-primary/50 data-[selected]:bg-accent focus-visible:ring-ring group flex h-8 min-w-0 cursor-pointer touch-none items-center gap-1.5 rounded-md pr-2 text-sm select-none focus-visible:ring-2 focus-visible:outline-none data-[drop-ready]:outline-1"
+      className="text-foreground/90 hover:bg-accent data-[drop-ready]:bg-primary/15 data-[drop-ready]:outline-primary/50 data-[selected]:bg-accent focus-visible:ring-ring group flex h-8 min-w-0 cursor-pointer touch-none items-center gap-1.5 rounded-sm pr-2 text-sm select-none focus-visible:ring-2 focus-visible:outline-none data-[drop-ready]:outline-1"
       onClick={isEditing ? undefined : handleActivate}
       onKeyDown={isEditing ? undefined : handleKeyDown}
     >

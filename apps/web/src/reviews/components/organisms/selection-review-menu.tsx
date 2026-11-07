@@ -135,7 +135,7 @@ export function SelectionReviewMenu({ editor, noteId, settings, summaryRef }: Pr
 
   return (
     <div
-      className="fixed z-20 flex flex-col gap-2 rounded-xl border border-border bg-card p-2 shadow-popover"
+      className="fixed z-20 flex flex-col gap-2 rounded-sm border border-border bg-card p-2 shadow-popover"
       style={{ left: coords.left, top: coords.bottom + 8 }}
     >
       {asking ? (
@@ -147,7 +147,7 @@ export function SelectionReviewMenu({ editor, noteId, settings, summaryRef }: Pr
             placeholder="Ask about the selected text…"
             rows={2}
             className={lib.cn(
-              'resize-none rounded-md border border-input bg-transparent p-2 text-sm outline-none',
+              'resize-none rounded-sm border border-input bg-transparent p-2 text-sm outline-none',
               'focus-visible:ring-[3px] focus-visible:ring-ring/50',
             )}
           />

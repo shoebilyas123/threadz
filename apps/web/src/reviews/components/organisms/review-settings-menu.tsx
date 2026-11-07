@@ -103,7 +103,7 @@ export function ReviewSettingsMenu() {
 
         <section className="space-y-2">
           <p className="text-foreground text-sm font-medium">Review Types</p>
-          <div className="bg-muted/50 space-y-1 rounded-lg p-2">
+          <div className="bg-muted/50 space-y-1 rounded-sm p-2">
             {REVIEW_TYPES.map((type) => {
               const checked = settings.types.includes(type);
               return (
@@ -111,7 +111,7 @@ export function ReviewSettingsMenu() {
                   key={type}
                   type="button"
                   onClick={() => toggleType(type, !checked)}
-                  className="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                  className="hover:bg-accent flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm"
                 >
                   <Check className={lib.cn('size-4', checked ? 'opacity-100' : 'opacity-0')} />
                   {REVIEW_TYPE_LABELS[type]}

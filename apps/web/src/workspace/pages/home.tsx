@@ -3,7 +3,7 @@ import { NotebookPen } from 'lucide-react';
 export default function WorkspaceHomePage() {
   return (
     <main className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 px-4 text-center">
-      <span className="bg-review-analyzing text-primary inline-flex size-12 items-center justify-center rounded-2xl">
+      <span className="bg-review-analyzing text-primary inline-flex size-12 items-center justify-center rounded-sm">
         <NotebookPen className="size-6" />
       </span>
       <div className="space-y-1">

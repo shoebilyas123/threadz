@@ -94,9 +94,9 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
 function NoteSkeleton() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 px-6 py-10">
-      <div className="bg-muted h-9 w-2/3 animate-pulse rounded-md" />
-      <div className="bg-muted h-4 w-full animate-pulse rounded-md" />
-      <div className="bg-muted h-4 w-5/6 animate-pulse rounded-md" />
+      <div className="bg-muted h-9 w-2/3 animate-pulse rounded-sm" />
+      <div className="bg-muted h-4 w-full animate-pulse rounded-sm" />
+      <div className="bg-muted h-4 w-5/6 animate-pulse rounded-sm" />
     </div>
   );
 }
