@@ -34,4 +34,5 @@ export { Label } from './label';
 export { Separator } from './separator';
 export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './sheet';
 export { Skeleton } from './skeleton';
+export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table';
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';

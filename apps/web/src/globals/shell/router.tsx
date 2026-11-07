@@ -11,6 +11,7 @@ const ProfileSettingsPage = lazy(() => import('@/profile/pages/profile-settings'
 const LlmSettingsPage = lazy(() => import('@/llm-settings/pages/llm-settings'));
 const BillingSettingsPage = lazy(() => import('@/billing/pages/billing-settings'));
 const WorkspaceHomePage = lazy(() => import('@/workspace/pages/home'));
+const WorkspaceFolderPage = lazy(() => import('@/workspace/pages/folder'));
 const NotePage = lazy(() => import('@/notes/pages/note'));
 
 export const router = createBrowserRouter([
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: '/app', element: <WorkspaceHomePage /> },
+          { path: '/app/folders/:folderId', element: <WorkspaceFolderPage /> },
           { path: '/notes/:noteId', element: <NotePage /> },
           { path: '/settings/profile', element: <ProfileSettingsPage /> },
           { path: '/settings/llm', element: <LlmSettingsPage /> },

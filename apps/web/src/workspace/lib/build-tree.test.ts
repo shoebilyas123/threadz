@@ -1,19 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import type { Tree } from '../types/tree';
-import { buildTree, folderDescendantIds, targetFolderId } from './build-tree';
+import {
+  buildTree,
+  folderChildren,
+  folderDescendantIds,
+  folderPath,
+  recentlyUsed,
+  targetFolderId,
+} from './build-tree';
 
 const sampleTree: Tree = {
   folders: [
-    { id: 'f-research', name: 'Research', parentId: null },
-    { id: 'f-drafts', name: 'Drafts', parentId: null },
-    { id: 'f-papers', name: 'Papers', parentId: 'f-research' },
-    { id: 'f-2026', name: '2026', parentId: 'f-papers' },
+    { id: 'f-research', name: 'Research', parentId: null, updatedAt: '2026-01-01T00:00:00Z' },
+    { id: 'f-drafts', name: 'Drafts', parentId: null, updatedAt: '2026-01-05T00:00:00Z' },
+    { id: 'f-papers', name: 'Papers', parentId: 'f-research', updatedAt: '2026-01-02T00:00:00Z' },
+    { id: 'f-2026', name: '2026', parentId: 'f-papers', updatedAt: '2026-01-03T00:00:00Z' },
   ],
   notes: [
-    { id: 'n-b', name: 'Beta note', folderId: 'f-research' },
-    { id: 'n-a', name: 'Alpha note', folderId: 'f-research' },
-    { id: 'n-nested', name: 'Nested note', folderId: 'f-2026' },
-    { id: 'n-root', name: 'Root note', folderId: null },
+    {
+      id: 'n-b',
+      name: 'Beta note',
+      folderId: 'f-research',
+      updatedAt: '2026-01-04T00:00:00Z',
+      size: 20,
+    },
+    {
+      id: 'n-a',
+      name: 'Alpha note',
+      folderId: 'f-research',
+      updatedAt: '2026-01-06T00:00:00Z',
+      size: 10,
+    },
+    {
+      id: 'n-nested',
+      name: 'Nested note',
+      folderId: 'f-2026',
+      updatedAt: '2026-01-07T00:00:00Z',
+      size: 30,
+    },
+    { id: 'n-root', name: 'Root note', folderId: null, updatedAt: '2026-01-08T00:00:00Z', size: 5 },
   ],
 };
 
@@ -53,8 +78,8 @@ describe('buildTree', () => {
   it('is case-insensitive when sorting', () => {
     const tree = buildTree({
       folders: [
-        { id: '1', name: 'banana', parentId: null },
-        { id: '2', name: 'Apple', parentId: null },
+        { id: '1', name: 'banana', parentId: null, updatedAt: '2026-01-01T00:00:00Z' },
+        { id: '2', name: 'Apple', parentId: null, updatedAt: '2026-01-01T00:00:00Z' },
       ],
       notes: [],
     });
@@ -96,5 +121,53 @@ describe('targetFolderId', () => {
 
   it('returns null for a selected root-level note', () => {
     expect(targetFolderId(sampleTree, { type: 'note', id: 'n-root' })).toBeNull();
+  });
+});
+
+describe('folderChildren', () => {
+  it('lists only the root-level folders and notes, one level deep', () => {
+    const items = folderChildren(sampleTree, null);
+    expect(items.map((item) => item.name)).toEqual(['Drafts', 'Research', 'Root note']);
+    expect(items.map((item) => item.kind)).toEqual(['folder', 'folder', 'note']);
+  });
+
+  it("lists a folder's direct children without recursing further", () => {
+    const items = folderChildren(sampleTree, 'f-research');
+    expect(items.map((item) => item.name)).toEqual(['Papers', 'Alpha note', 'Beta note']);
+  });
+
+  it('carries size through for notes', () => {
+    const items = folderChildren(sampleTree, 'f-research');
+    const alpha = items.find((item) => item.id === 'n-a');
+    expect(alpha?.kind === 'note' && alpha.size).toBe(10);
+  });
+});
+
+describe('folderPath', () => {
+  it('returns an empty path at the root', () => {
+    expect(folderPath(sampleTree.folders, null)).toEqual([]);
+  });
+
+  it('returns a single-element path for a root-level folder', () => {
+    expect(folderPath(sampleTree.folders, 'f-research').map((f) => f.id)).toEqual(['f-research']);
+  });
+
+  it('walks the full parent chain, root-first', () => {
+    expect(folderPath(sampleTree.folders, 'f-2026').map((f) => f.id)).toEqual([
+      'f-research',
+      'f-papers',
+      'f-2026',
+    ]);
+  });
+});
+
+describe('recentlyUsed', () => {
+  it('returns items newest-first across folders and notes', () => {
+    const items = recentlyUsed(sampleTree, 3);
+    expect(items.map((item) => item.id)).toEqual(['n-root', 'n-nested', 'n-a']);
+  });
+
+  it('respects the limit', () => {
+    expect(recentlyUsed(sampleTree, 1)).toHaveLength(1);
   });
 });
