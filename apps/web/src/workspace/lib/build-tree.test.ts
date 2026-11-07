@@ -13,14 +13,15 @@ const sampleTree: Tree = {
     { id: 'n-b', name: 'Beta note', folderId: 'f-research' },
     { id: 'n-a', name: 'Alpha note', folderId: 'f-research' },
     { id: 'n-nested', name: 'Nested note', folderId: 'f-2026' },
+    { id: 'n-root', name: 'Root note', folderId: null },
   ],
 };
 
 describe('buildTree', () => {
-  it('sorts root items with folders first, each A-Z', () => {
+  it('sorts root items with folders first (A-Z), then root notes (A-Z)', () => {
     const tree = buildTree(sampleTree);
-    expect(tree.map((item) => item.name)).toEqual(['Drafts', 'Research']);
-    expect(tree.every((item) => item.kind === 'folder')).toBe(true);
+    expect(tree.map((item) => item.name)).toEqual(['Drafts', 'Research', 'Root note']);
+    expect(tree.map((item) => item.kind)).toEqual(['folder', 'folder', 'note']);
   });
 
   it("sorts a folder's children: subfolders then notes, each A-Z", () => {
@@ -36,7 +37,7 @@ describe('buildTree', () => {
     ]);
   });
 
-  it('nests folders recursively and never surfaces notes at the root', () => {
+  it('nests folders recursively', () => {
     const tree = buildTree(sampleTree);
     const research = tree.find((item) => item.id === 'f-research');
     const papers =
@@ -47,7 +48,6 @@ describe('buildTree', () => {
     if (papers?.kind !== 'folder') throw new Error('expected a folder');
 
     expect(papers.children.map((item) => item.name)).toEqual(['2026']);
-    expect(tree.some((item) => item.kind === 'note')).toBe(false);
   });
 
   it('is case-insensitive when sorting', () => {
@@ -92,5 +92,9 @@ describe('targetFolderId', () => {
 
   it('returns null for a note id that no longer exists', () => {
     expect(targetFolderId(sampleTree, { type: 'note', id: 'missing' })).toBeNull();
+  });
+
+  it('returns null for a selected root-level note', () => {
+    expect(targetFolderId(sampleTree, { type: 'note', id: 'n-root' })).toBeNull();
   });
 });

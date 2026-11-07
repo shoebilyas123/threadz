@@ -31,7 +31,7 @@ export function useTreeMutations() {
   });
 
   const createNoteMutation = useMutation({
-    mutationFn: ({ name, folderId }: { name: string; folderId: string }) =>
+    mutationFn: ({ name, folderId }: { name: string; folderId: string | null }) =>
       createNote(name, folderId),
     onSuccess: invalidate,
     onError: (error) => toast.error(describeError(error, 'Could not create the note')),
@@ -53,8 +53,13 @@ export function useTreeMutations() {
   });
 
   const updateNoteMutation = useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: { name?: string; folderId?: string } }) =>
-      updateNote(id, changes),
+    mutationFn: ({
+      id,
+      changes,
+    }: {
+      id: string;
+      changes: { name?: string; folderId?: string | null };
+    }) => updateNote(id, changes),
     onSuccess: invalidate,
     onError: (error) => {
       toast.error(describeError(error, 'Could not update the note'));

@@ -7,7 +7,7 @@ export interface FolderNode {
 export interface NoteNode {
   id: string;
   name: string;
-  folderId: string;
+  folderId: string | null;
 }
 
 export interface Tree {

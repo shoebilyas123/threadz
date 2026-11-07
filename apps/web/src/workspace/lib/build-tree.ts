@@ -12,7 +12,7 @@ export interface TreeNoteItem {
   kind: 'note';
   id: string;
   name: string;
-  folderId: string;
+  folderId: string | null;
 }
 
 export type TreeItem = TreeFolderItem | TreeNoteItem;
@@ -36,7 +36,7 @@ export function buildTree(tree: Tree): TreeItem[] {
     childFolders.set(folder.parentId, siblings);
   }
 
-  const childNotes = new Map<string, NoteNode[]>();
+  const childNotes = new Map<string | null, NoteNode[]>();
   for (const note of tree.notes) {
     const siblings = childNotes.get(note.folderId) ?? [];
     siblings.push(note);
@@ -52,15 +52,12 @@ export function buildTree(tree: Tree): TreeItem[] {
       children: build(folder.id),
     }));
 
-    const notes: TreeNoteItem[] =
-      parentId === null
-        ? []
-        : byName(childNotes.get(parentId) ?? []).map((note) => ({
-            kind: 'note',
-            id: note.id,
-            name: note.name,
-            folderId: note.folderId,
-          }));
+    const notes: TreeNoteItem[] = byName(childNotes.get(parentId) ?? []).map((note) => ({
+      kind: 'note',
+      id: note.id,
+      name: note.name,
+      folderId: note.folderId,
+    }));
 
     return [...folders, ...notes];
   }
