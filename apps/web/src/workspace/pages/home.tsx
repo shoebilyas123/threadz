@@ -1,17 +1,11 @@
-import { NotebookPen } from 'lucide-react';
+import { AllFiles } from '../components/organisms/all-files';
+import { RecentlyUsed } from '../components/organisms/recently-used';
 
 export default function WorkspaceHomePage() {
   return (
-    <main className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 px-4 text-center">
-      <span className="bg-review-analyzing text-primary inline-flex size-12 items-center justify-center rounded-sm">
-        <NotebookPen className="size-6" />
-      </span>
-      <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Your workspace</h1>
-        <p className="text-muted-foreground max-w-prose text-sm">
-          The file browser is coming here next.
-        </p>
-      </div>
-    </main>
+    <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:px-6">
+      <RecentlyUsed />
+      <AllFiles folderId={null} />
+    </div>
   );
 }

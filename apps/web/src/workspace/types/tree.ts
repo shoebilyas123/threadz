@@ -2,12 +2,15 @@ export interface FolderNode {
   id: string;
   name: string;
   parentId: string | null;
+  updatedAt: string;
 }
 
 export interface NoteNode {
   id: string;
   name: string;
   folderId: string | null;
+  updatedAt: string;
+  size: number;
 }
 
 export interface Tree {
