@@ -6,13 +6,13 @@ const CONTENT_MAX_LENGTH = 500_000;
 
 export const createNoteSchema = z.object({
   name: nameField,
-  folderId: z.uuid(),
+  folderId: z.uuid().nullable(),
 });
 
 export const updateNoteSchema = z
   .object({
     name: nameField.optional(),
-    folderId: z.uuid().optional(),
+    folderId: z.uuid().nullable().optional(),
     content: z.string().max(CONTENT_MAX_LENGTH).optional(),
     version: z.number().int().positive().optional(),
   })

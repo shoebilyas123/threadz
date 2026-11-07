@@ -11,7 +11,7 @@ export interface TreeFolder {
 export interface TreeNote {
   id: string;
   name: string;
-  folderId: string;
+  folderId: string | null;
 }
 
 export interface Tree {

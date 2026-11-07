@@ -10,7 +10,7 @@ import type { CreateNoteDto, UpdateNoteDto } from './notes.dto.js';
 export interface NoteRow {
   id: string;
   name: string;
-  folderId: string;
+  folderId: string | null;
   version: number;
 }
 
@@ -35,14 +35,14 @@ export class NotesService {
   }
 
   /**
-   * Creates a note inside a folder the user owns.
+   * Creates a note at the root or inside a folder the user owns.
    * @param userId The owner.
-   * @param dto Name and target folder id.
+   * @param dto Name and target folder id (`null` for the root).
    * @returns The created note.
    * @throws BadRequestException when the folder does not exist or belongs to someone else.
    */
   async create(userId: string, dto: CreateNoteDto): Promise<NoteRow> {
-    await this.assertOwnedFolder(userId, dto.folderId);
+    if (dto.folderId !== null) await this.assertOwnedFolder(userId, dto.folderId);
 
     return this.prisma.note.create({
       data: { userId, folderId: dto.folderId, name: dto.name },
@@ -85,7 +85,9 @@ export class NotesService {
     });
     if (!existing) throw new NotFoundException('Not found');
 
-    if (dto.folderId !== undefined) await this.assertOwnedFolder(userId, dto.folderId);
+    if (dto.folderId !== undefined && dto.folderId !== null) {
+      await this.assertOwnedFolder(userId, dto.folderId);
+    }
 
     if (dto.content !== undefined && dto.version !== existing.version) {
       throw new ConflictException('This note changed elsewhere');

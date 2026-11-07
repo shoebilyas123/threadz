@@ -1,7 +1,7 @@
 export interface NoteSummary {
   id: string;
   name: string;
-  folderId: string;
+  folderId: string | null;
   version: number;
 }
 

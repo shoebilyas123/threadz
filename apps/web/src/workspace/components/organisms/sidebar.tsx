@@ -83,7 +83,6 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
   };
 
   const handleNewNote = () => {
-    if (target === null) return;
     expandChain(target);
     setCreating({ kind: 'note', parentId: target });
   };
@@ -92,7 +91,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
     if (!creating) return;
     if (creating.kind === 'folder') {
       mutations.createFolder.mutate({ name, parentId: creating.parentId });
-    } else if (creating.parentId) {
+    } else {
       mutations.createNote.mutate({ name, folderId: creating.parentId });
     }
     setCreating(null);
@@ -129,7 +128,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
       if (parentId === data.id) return;
       if (parentId !== null && invalidDropIds.has(parentId)) return;
       mutations.updateFolder.mutate({ id: data.id, changes: { parentId } });
-    } else if (parentId !== null) {
+    } else {
       mutations.updateNote.mutate({ id: data.id, changes: { folderId: parentId } });
     }
   };
@@ -160,11 +159,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
 
   return (
     <div className={lib.cn('bg-card flex h-full flex-col', className)}>
-      <SidebarHeader
-        canCreateNote={target !== null}
-        onNewFolder={handleNewFolder}
-        onNewNote={handleNewNote}
-      />
+      <SidebarHeader onNewFolder={handleNewFolder} onNewNote={handleNewNote} />
 
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-1">
@@ -195,7 +190,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
               )}
             </>
           )}
-          <RootDropzone disabled={!dragged || dragged.kind === 'note'} />
+          <RootDropzone disabled={!dragged} />
         </div>
       </DndContext>
 

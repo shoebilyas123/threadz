@@ -55,6 +55,16 @@ describe('NotesService.create', () => {
     );
     expect(prisma.note.create).not.toHaveBeenCalled();
   });
+
+  it('creates a note at the root without checking folder ownership', async () => {
+    prisma.note.create.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: null, version: 1 });
+
+    const service = await buildService();
+    const result = await service.create(USER, { name: 'Idea', folderId: null });
+
+    expect(prisma.folder.findFirst).not.toHaveBeenCalled();
+    expect(result.folderId).toBeNull();
+  });
 });
 
 describe('NotesService.update', () => {
@@ -74,6 +84,17 @@ describe('NotesService.update', () => {
       BadRequestException,
     );
     expect(prisma.note.update).not.toHaveBeenCalled();
+  });
+
+  it('moves a note to the root without checking folder ownership', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 1 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: null, version: 2 });
+
+    const service = await buildService();
+    const result = await service.update(USER, 'n1', { folderId: null });
+
+    expect(prisma.folder.findFirst).not.toHaveBeenCalled();
+    expect(result.folderId).toBeNull();
   });
 
   it('increments the version on every update', async () => {

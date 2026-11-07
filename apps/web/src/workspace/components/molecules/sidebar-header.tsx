@@ -2,12 +2,11 @@ import { components } from '@/globals';
 import { FilePlus, FolderPlus, Plus, Sparkles } from 'lucide-react';
 
 interface SidebarHeaderProps {
-  canCreateNote: boolean;
   onNewFolder: () => void;
   onNewNote: () => void;
 }
 
-export function SidebarHeader({ canCreateNote, onNewFolder, onNewNote }: SidebarHeaderProps) {
+export function SidebarHeader({ onNewFolder, onNewNote }: SidebarHeaderProps) {
   return (
     <div className="flex h-12 shrink-0 items-center justify-between px-3">
       <span className="flex items-center gap-2 text-sm font-semibold">
@@ -24,9 +23,9 @@ export function SidebarHeader({ canCreateNote, onNewFolder, onNewNote }: Sidebar
           </components.Button>
         </components.DropdownMenuTrigger>
         <components.DropdownMenuContent align="end" className="w-52">
-          <components.DropdownMenuItem onSelect={onNewNote} disabled={!canCreateNote}>
+          <components.DropdownMenuItem onSelect={onNewNote}>
             <FilePlus />
-            {canCreateNote ? 'New Note' : 'New Note (select a folder)'}
+            New Note
           </components.DropdownMenuItem>
           <components.DropdownMenuItem onSelect={onNewFolder}>
             <FolderPlus />

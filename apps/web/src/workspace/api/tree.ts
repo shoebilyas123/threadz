@@ -22,13 +22,13 @@ export function deleteFolder(id: string): Promise<void> {
   return api.apiRequest<void>(`/folders/${id}`, { method: 'DELETE' });
 }
 
-export function createNote(name: string, folderId: string): Promise<NoteNode> {
+export function createNote(name: string, folderId: string | null): Promise<NoteNode> {
   return api.apiJson<NoteNode>('/notes', 'POST', { name, folderId });
 }
 
 export function updateNote(
   id: string,
-  changes: { name?: string; folderId?: string },
+  changes: { name?: string; folderId?: string | null },
 ): Promise<NoteNode> {
   return api.apiJson<NoteNode>(`/notes/${id}`, 'PATCH', changes);
 }
