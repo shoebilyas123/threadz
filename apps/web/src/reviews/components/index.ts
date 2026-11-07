@@ -1,4 +1,4 @@
-export { CommentCard } from './molecules/index';
+export { CommentCard, LeaderLines } from './molecules/index';
 export {
   CommentGutters,
   NoteReviews,
