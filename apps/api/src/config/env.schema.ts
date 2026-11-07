@@ -37,6 +37,15 @@ export const envSchema = z.object({
       message: 'BYO_ENCRYPTION_KEY must decode to exactly 32 bytes of base64',
     })
     .optional(),
+
+  // Unset locally disables billing with a clear 503, rather than failing to boot.
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  RAZORPAY_PLAN_INR_MONTHLY: z.string().optional(),
+  RAZORPAY_PLAN_INR_YEARLY: z.string().optional(),
+  RAZORPAY_PLAN_USD_MONTHLY: z.string().optional(),
+  RAZORPAY_PLAN_USD_YEARLY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

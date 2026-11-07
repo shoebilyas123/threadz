@@ -1,5 +1,6 @@
 import { api } from '@/globals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { createLocalReview, createReview, reviewsKey, usageKey } from '../api/reviews';
 import type {
@@ -27,6 +28,7 @@ type ManualReviewInput =
  */
 export function useManualReview(noteId: string) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   return useMutation<CreateReviewResult, Error, ManualReviewInput>({
     mutationFn: (input) => ('output' in input ? createLocalReview(input) : createReview(input)),
@@ -36,11 +38,13 @@ export function useManualReview(noteId: string) {
       if (input.kind !== 'ASK' && !result.review) toast.info('No issues found');
     },
     onError: (error) => {
-      toast.error(
-        error instanceof api.ApiError && error.status === 402
-          ? 'Monthly review limit reached'
-          : 'Review failed, please try again',
-      );
+      if (error instanceof api.ApiError && error.status === 402) {
+        toast.error('Monthly review limit reached', {
+          action: { label: 'Upgrade', onClick: () => void navigate('/settings/billing') },
+        });
+      } else {
+        toast.error('Review failed, please try again');
+      }
     },
   });
 }

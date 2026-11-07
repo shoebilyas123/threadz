@@ -7,7 +7,7 @@ import { AppModule } from './app.module.js';
 import { ENV } from './config/env.js';
 import type { Env } from './config/env.schema.js';
 
-const app = await NestFactory.create(AppModule, { bufferLogs: true });
+const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
 const env = app.get<Env>(ENV);
 
 app.use(helmet());
