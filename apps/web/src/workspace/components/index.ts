@@ -1,1 +1,1 @@
-export { MobileTopBar, Sidebar } from './organisms/index';
+export { InlineNameInput } from './molecules/index';

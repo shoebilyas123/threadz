@@ -19,7 +19,7 @@ function clampInterval(value: number): number {
 }
 
 /**
- * The sparkle trigger in the editor toolbar: opens a panel for the review mode, the Auto
+ * The sparkle trigger in the top navbar: opens a panel for the review mode, the Auto
  * interval and which review types run, all editing the user's global review settings.
  */
 export function ReviewSettingsMenu() {
@@ -56,7 +56,7 @@ export function ReviewSettingsMenu() {
       </components.DropdownMenuTrigger>
       <components.DropdownMenuContent
         align="end"
-        side="top"
+        side="bottom"
         sideOffset={12}
         className="w-72 space-y-4 p-4"
       >

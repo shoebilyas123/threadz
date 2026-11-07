@@ -7,9 +7,9 @@ export default function WorkspaceHomePage() {
         <NotebookPen className="size-6" />
       </span>
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">No note open</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Your workspace</h1>
         <p className="text-muted-foreground max-w-prose text-sm">
-          Select a note from the sidebar, or use + to create a folder or note.
+          The file browser is coming here next.
         </p>
       </div>
     </main>

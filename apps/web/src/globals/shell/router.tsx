@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { AppLayout } from './app-layout';
 import { NotFound } from './not-found';
-import { RequireAuth, RequireGuest } from './route-guards';
+import { RequireAuth, RequireGuest, RootRedirect } from './route-guards';
 
 const LoginPage = lazy(() => import('@/auth/pages/login'));
 const VerifyOtpPage = lazy(() => import('@/auth/pages/verify-otp'));
@@ -14,6 +14,7 @@ const WorkspaceHomePage = lazy(() => import('@/workspace/pages/home'));
 const NotePage = lazy(() => import('@/notes/pages/note'));
 
 export const router = createBrowserRouter([
+  { path: '/', element: <RootRedirect /> },
   {
     element: <RequireGuest />,
     children: [
@@ -28,7 +29,7 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
-          { path: '/', element: <WorkspaceHomePage /> },
+          { path: '/app', element: <WorkspaceHomePage /> },
           { path: '/notes/:noteId', element: <NotePage /> },
           { path: '/settings/profile', element: <ProfileSettingsPage /> },
           { path: '/settings/llm', element: <LlmSettingsPage /> },

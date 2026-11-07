@@ -24,7 +24,17 @@ export function RequireGuest() {
   const { user, isLoading } = useSession();
 
   if (isLoading) return <Loading />;
-  if (user) return <Navigate to={user.onboarded ? '/' : '/setup'} replace />;
+  if (user) return <Navigate to={user.onboarded ? '/app' : '/setup'} replace />;
 
   return <Outlet />;
+}
+
+/** The `/` route: no landing page yet, so this just sends people where they belong. */
+export function RootRedirect() {
+  const { user, isLoading } = useSession();
+
+  if (isLoading) return <Loading />;
+  if (!user) return <Navigate to="/login" replace />;
+
+  return <Navigate to={user.onboarded ? '/app' : '/setup'} replace />;
 }
