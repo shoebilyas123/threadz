@@ -25,7 +25,7 @@ export function SetupForm() {
 
     updateProfile.mutate(
       { name: trimmed, onboard: true, ...(avatarFileId ? { avatarFileId } : {}) },
-      { onSuccess: () => void navigate('/', { replace: true }) },
+      { onSuccess: () => void navigate('/app', { replace: true }) },
     );
   };
 

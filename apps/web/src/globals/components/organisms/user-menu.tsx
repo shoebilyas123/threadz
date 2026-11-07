@@ -25,20 +25,15 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          className="h-10 w-full justify-start gap-2 px-2"
-          aria-label="Account"
-        >
-          <Avatar className="size-7">
+        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account">
+          <Avatar className="size-8">
             {user.avatarUrl ? <AvatarImage src={user.avatarUrl} alt="" /> : null}
             <AvatarFallback className="text-xs">{label.slice(0, 1).toUpperCase()}</AvatarFallback>
           </Avatar>
-          <span className="min-w-0 flex-1 truncate text-left text-sm">{label}</span>
         </Button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="start" side="top" className="w-56">
+      <DropdownMenuContent align="end" side="bottom" className="w-56">
         <DropdownMenuLabel className="space-y-0.5">
           <p className="truncate text-sm font-medium">{label}</p>
           <p className="text-muted-foreground truncate text-xs font-normal">{user.email}</p>

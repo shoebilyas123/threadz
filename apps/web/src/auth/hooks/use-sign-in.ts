@@ -10,7 +10,7 @@ function useAfterSignIn() {
   return async () => {
     await queryClient.invalidateQueries({ queryKey: api.meKey });
     const user = await queryClient.fetchQuery({ queryKey: api.meKey, queryFn: api.fetchMe });
-    await navigate(user.onboarded ? '/' : '/setup', { replace: true });
+    await navigate(user.onboarded ? '/app' : '/setup', { replace: true });
   };
 }
 

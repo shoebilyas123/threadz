@@ -94,7 +94,7 @@ export function InsertMenu({ editor }: { editor: Editor | null }) {
         </components.DropdownMenuTrigger>
         <components.DropdownMenuContent
           align="start"
-          side="top"
+          side="bottom"
           className="w-48"
           onCloseAutoFocus={(event) => event.preventDefault()}
         >

@@ -1,3 +1,4 @@
+import { Hooks as GlobalHooks } from '@/globals';
 import { components as reviews } from '@/reviews';
 import { api as workspaceApi } from '@/workspace';
 import { useQueryClient } from '@tanstack/react-query';
@@ -6,7 +7,6 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { noteKey } from '../api/notes';
-import { EditorToolbar } from '../components/organisms/editor-toolbar';
 import { NoteEditor } from '../components/organisms/note-editor';
 import { NoteTitleInput } from '../components/molecules/note-title-input';
 import { VersionConflictBanner } from '../components/molecules/version-conflict-banner';
@@ -30,6 +30,7 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
   const [editor, setEditor] = useState<TiptapEditor | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
+  GlobalHooks.useRegisterActiveEditor(editor);
 
   const autosave = useAutosave({
     noteId,
@@ -85,8 +86,6 @@ function NoteWorkspace({ noteId, note }: { noteId: string; note: NoteDetail }) {
           containerRef={editorContainerRef}
         />
       </div>
-
-      <EditorToolbar editor={editor} />
     </div>
   );
 }
