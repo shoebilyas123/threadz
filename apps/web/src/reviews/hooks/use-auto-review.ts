@@ -9,6 +9,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
 import { type MutableRefObject, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { createLocalReview, createReview, reviewsKey, usageKey } from '../api/reviews';
 import {
@@ -37,6 +38,7 @@ export function useAutoReview(
   summaryRef: MutableRefObject<string | null>,
 ) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [paused, setPaused] = useState(false);
   const inFlight = useRef(false);
   const { data: byoConfig } = LlmSettingsHooks.useByoConfig();
@@ -94,7 +96,9 @@ export function useAutoReview(
       } catch (error) {
         if (error instanceof api.ApiError && error.status === 402) {
           setPaused(true);
-          toast.error('Monthly review limit reached');
+          toast.error('Monthly review limit reached', {
+            action: { label: 'Upgrade', onClick: () => void navigate('/settings/billing') },
+          });
         } else if (local && !(error instanceof api.ApiError)) {
           // Thrown by the browser's own call to the local provider, not by our API - show why.
           toast.error(error instanceof Error ? error.message : 'Local review failed, will retry');
@@ -109,7 +113,7 @@ export function useAutoReview(
 
     const interval = setInterval(() => void tick(), settings.intervalSec * 1000);
     return () => clearInterval(interval);
-  }, [editor, noteId, settings, paused, queryClient, byoConfig, summaryRef]);
+  }, [editor, noteId, settings, paused, queryClient, byoConfig, summaryRef, navigate]);
 
   return { paused, resume: () => setPaused(false) };
 }
