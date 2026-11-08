@@ -11,3 +11,15 @@ export class BillingUnavailableException extends HttpException {
     super(message, HttpStatus.SERVICE_UNAVAILABLE);
   }
 }
+
+export class InvalidPaymentSignatureException extends HttpException {
+  constructor() {
+    super('Payment signature verification failed', HttpStatus.BAD_REQUEST);
+  }
+}
+
+export class UnknownSubscriptionException extends HttpException {
+  constructor() {
+    super('No matching subscription found for this payment', HttpStatus.NOT_FOUND);
+  }
+}

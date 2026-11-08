@@ -10,4 +10,5 @@ export interface UsageSummary {
   unitsUsed: number;
   unitsCap: number;
   cycleEnd: string;
+  cancelAtPeriodEnd: boolean;
 }

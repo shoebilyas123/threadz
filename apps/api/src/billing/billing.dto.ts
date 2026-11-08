@@ -7,3 +7,11 @@ export const createSubscriptionSchema = z.object({
 });
 
 export type CreateSubscriptionDto = z.infer<typeof createSubscriptionSchema>;
+
+export const confirmPaymentSchema = z.object({
+  razorpayPaymentId: z.string().min(1),
+  razorpaySubscriptionId: z.string().min(1),
+  razorpaySignature: z.string().min(1),
+});
+
+export type ConfirmPaymentDto = z.infer<typeof confirmPaymentSchema>;

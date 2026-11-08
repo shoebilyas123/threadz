@@ -34,6 +34,7 @@ export interface UsageSummary {
   unitsUsed: number;
   unitsCap: number;
   cycleEnd: string;
+  cancelAtPeriodEnd: boolean;
 }
 
 export const usageKey = ['usage'] as const;

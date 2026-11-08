@@ -1,24 +1,40 @@
 import { createHmac } from 'node:crypto';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ENV } from '../config/env.js';
 import type { Env } from '../config/env.schema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { BillingNotConfiguredException } from './billing.errors.js';
+import {
+  BillingNotConfiguredException,
+  InvalidPaymentSignatureException,
+  UnknownSubscriptionException,
+} from './billing.errors.js';
 import { BillingService } from './billing.service.js';
-import { cancelRazorpaySubscription, createRazorpaySubscription } from './razorpay-client.js';
+import {
+  cancelRazorpaySubscription,
+  createRazorpaySubscription,
+  fetchRazorpayPayment,
+  fetchRazorpaySubscription,
+} from './razorpay-client.js';
 
 vi.mock('./razorpay-client.js', () => ({
   createRazorpaySubscription: vi.fn<() => unknown>(),
   cancelRazorpaySubscription: vi.fn<() => unknown>(),
+  fetchRazorpayPayment: vi.fn<() => unknown>(),
+  fetchRazorpaySubscription: vi.fn<() => unknown>(),
 }));
 
 const prisma = {
   subscription: {
-    findUnique: vi.fn<() => unknown>(),
-    upsert: vi.fn<() => unknown>(),
+    findFirst: vi.fn<() => unknown>(),
+    findMany: vi.fn<() => unknown>(),
+    create: vi.fn<() => unknown>(),
+    update: vi.fn<() => unknown>(),
     updateMany: vi.fn<() => unknown>(),
+  },
+  payment: {
+    upsert: vi.fn<() => unknown>(),
   },
 };
 
@@ -51,22 +67,50 @@ function webhookBody(event: string, entity: Record<string, unknown>): Buffer {
   return Buffer.from(JSON.stringify({ event, payload: { subscription: { entity } } }));
 }
 
+function paymentWebhookBody(
+  event: string,
+  paymentEntity: Record<string, unknown>,
+  subscriptionEntity?: Record<string, unknown>,
+): Buffer {
+  return Buffer.from(
+    JSON.stringify({
+      event,
+      payload: {
+        payment: { entity: paymentEntity },
+        ...(subscriptionEntity ? { subscription: { entity: subscriptionEntity } } : {}),
+      },
+    }),
+  );
+}
+
 function signatureFor(body: Buffer): string {
   return createHmac('sha256', env.RAZORPAY_WEBHOOK_SECRET as string)
     .update(body)
     .digest('hex');
 }
 
+function paymentSignatureFor(paymentId: string, subscriptionId: string): string {
+  return createHmac('sha256', env.RAZORPAY_KEY_SECRET as string)
+    .update(`${paymentId}|${subscriptionId}`)
+    .digest('hex');
+}
+
 beforeEach(() => {
-  prisma.subscription.findUnique.mockReset();
-  prisma.subscription.upsert.mockReset();
+  prisma.subscription.findFirst.mockReset();
+  prisma.subscription.findMany.mockReset();
+  prisma.subscription.create.mockReset();
+  prisma.subscription.update.mockReset();
   prisma.subscription.updateMany.mockReset();
+  prisma.payment.upsert.mockReset();
   vi.mocked(createRazorpaySubscription).mockReset();
   vi.mocked(cancelRazorpaySubscription).mockReset();
+  vi.mocked(fetchRazorpayPayment).mockReset();
+  vi.mocked(fetchRazorpaySubscription).mockReset();
 });
 
 describe('BillingService.createSubscription', () => {
-  it('creates a Razorpay subscription and upserts a CREATED row', async () => {
+  it('creates a Razorpay subscription and a new CREATED row when none exists', async () => {
+    prisma.subscription.findFirst.mockResolvedValue(null);
     vi.mocked(createRazorpaySubscription).mockResolvedValue({
       id: 'sub_123',
       status: 'created',
@@ -77,17 +121,33 @@ describe('BillingService.createSubscription', () => {
     const service = await buildService();
     const result = await service.createSubscription(USER, { interval: 'MONTHLY', currency: 'INR' });
 
+    expect(prisma.subscription.findFirst).toHaveBeenCalledWith({
+      where: { userId: USER, status: { notIn: ['CANCELLED', 'COMPLETED', 'EXPIRED'] } },
+      orderBy: { createdAt: 'desc' },
+    });
     expect(createRazorpaySubscription).toHaveBeenCalledWith(
       { keyId: 'rzp_test_key', keySecret: 'rzp_test_secret' },
       { planId: 'plan_inr_monthly', totalCount: 120 },
     );
-    expect(prisma.subscription.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId: USER },
-        create: expect.objectContaining({ razorpaySubscriptionId: 'sub_123', status: 'CREATED' }),
+    expect(prisma.subscription.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: USER,
+        razorpaySubscriptionId: 'sub_123',
+        status: 'CREATED',
       }),
-    );
+    });
     expect(result).toEqual({ subscriptionId: 'sub_123', keyId: 'rzp_test_key' });
+  });
+
+  it('throws a conflict when a non-terminal subscription already exists', async () => {
+    prisma.subscription.findFirst.mockResolvedValue({ id: 'sub-row-1', status: 'ACTIVE' });
+
+    const service = await buildService();
+    await expect(
+      service.createSubscription(USER, { interval: 'MONTHLY', currency: 'INR' }),
+    ).rejects.toThrow(ConflictException);
+    expect(createRazorpaySubscription).not.toHaveBeenCalled();
+    expect(prisma.subscription.create).not.toHaveBeenCalled();
   });
 
   it('throws when Razorpay credentials are not configured', async () => {
@@ -99,8 +159,20 @@ describe('BillingService.createSubscription', () => {
 });
 
 describe('BillingService.cancelSubscription', () => {
-  it("cancels the user's Razorpay subscription", async () => {
-    prisma.subscription.findUnique.mockResolvedValue({ razorpaySubscriptionId: 'sub_123' });
+  it("cancels the user's Razorpay subscription at cycle end and marks it locally", async () => {
+    prisma.subscription.findFirst.mockResolvedValue({
+      id: 'sub-row-1',
+      razorpaySubscriptionId: 'sub_123',
+      status: 'ACTIVE',
+      currentPeriodStart: new Date('2026-11-01'),
+      currentPeriodEnd: new Date('2026-12-01'),
+    });
+    vi.mocked(cancelRazorpaySubscription).mockResolvedValue({
+      id: 'sub_123',
+      status: 'active',
+      current_start: null,
+      current_end: null,
+    });
 
     const service = await buildService();
     await service.cancelSubscription(USER);
@@ -108,14 +180,117 @@ describe('BillingService.cancelSubscription', () => {
     expect(cancelRazorpaySubscription).toHaveBeenCalledWith(
       { keyId: 'rzp_test_key', keySecret: 'rzp_test_secret' },
       'sub_123',
+      { cancelAtCycleEnd: true },
     );
+    expect(prisma.subscription.update).toHaveBeenCalledWith({
+      where: { id: 'sub-row-1' },
+      data: expect.objectContaining({
+        cancelledAt: expect.any(Date),
+        status: 'ACTIVE',
+        currentPeriodStart: new Date('2026-11-01'),
+        currentPeriodEnd: new Date('2026-12-01'),
+      }),
+    });
   });
 
   it('throws when the user has no subscription', async () => {
-    prisma.subscription.findUnique.mockResolvedValue(null);
+    prisma.subscription.findFirst.mockResolvedValue(null);
 
     const service = await buildService();
     await expect(service.cancelSubscription(USER)).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('BillingService.getHistory', () => {
+  it('labels the newest non-terminal row as active', async () => {
+    prisma.subscription.findMany.mockResolvedValue([
+      {
+        id: 'row-1',
+        interval: 'MONTHLY',
+        currency: 'INR',
+        status: 'ACTIVE',
+        cancelledAt: null,
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        createdAt: new Date('2026-11-01'),
+      },
+    ]);
+
+    const service = await buildService();
+    const result = await service.getHistory(USER);
+
+    expect(result[0]?.label).toBe('active');
+  });
+
+  it('labels the newest row as cancelled when cancelledAt is set but status is still non-terminal', async () => {
+    prisma.subscription.findMany.mockResolvedValue([
+      {
+        id: 'row-1',
+        interval: 'MONTHLY',
+        currency: 'INR',
+        status: 'ACTIVE',
+        cancelledAt: new Date('2026-11-05'),
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        createdAt: new Date('2026-11-01'),
+      },
+    ]);
+
+    const service = await buildService();
+    const result = await service.getHistory(USER);
+
+    expect(result[0]?.label).toBe('cancelled');
+  });
+
+  it('labels every row but the newest as past, even with a leftover cancelledAt', async () => {
+    prisma.subscription.findMany.mockResolvedValue([
+      {
+        id: 'row-2',
+        interval: 'MONTHLY',
+        currency: 'INR',
+        status: 'ACTIVE',
+        cancelledAt: null,
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        createdAt: new Date('2026-12-01'),
+      },
+      {
+        id: 'row-1',
+        interval: 'MONTHLY',
+        currency: 'INR',
+        status: 'CANCELLED',
+        cancelledAt: new Date('2026-11-20'),
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        createdAt: new Date('2026-11-01'),
+      },
+    ]);
+
+    const service = await buildService();
+    const result = await service.getHistory(USER);
+
+    expect(result[0]?.label).toBe('active');
+    expect(result[1]?.label).toBe('past');
+  });
+
+  it('labels the newest row as past once its status is terminal, not cancelled', async () => {
+    prisma.subscription.findMany.mockResolvedValue([
+      {
+        id: 'row-1',
+        interval: 'MONTHLY',
+        currency: 'INR',
+        status: 'CANCELLED',
+        cancelledAt: new Date('2026-11-05'),
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        createdAt: new Date('2026-11-01'),
+      },
+    ]);
+
+    const service = await buildService();
+    const result = await service.getHistory(USER);
+
+    expect(result[0]?.label).toBe('past');
   });
 });
 
@@ -150,12 +325,213 @@ describe('BillingService.handleWebhookEvent', () => {
     expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
   });
 
-  it('ignores a non-subscription event', async () => {
-    const body = webhookBody('payment.captured', { id: 'pay_123', status: 'captured' });
+  it('ignores an unrecognized event', async () => {
+    const body = webhookBody('refund.created', { id: 'rfnd_123', status: 'processed' });
 
     const service = await buildService();
     await service.handleWebhookEvent(body, signatureFor(body));
 
     expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    expect(prisma.payment.upsert).not.toHaveBeenCalled();
+  });
+
+  it('persists a payment.captured event, resolving the subscription and user', async () => {
+    const paymentEntity = {
+      id: 'pay_123',
+      status: 'captured',
+      amount: 50000,
+      currency: 'INR',
+      order_id: null,
+      error_code: null,
+      error_description: null,
+    };
+    const subscriptionEntity = { id: 'sub_123', status: 'active' };
+    const body = paymentWebhookBody('payment.captured', paymentEntity, subscriptionEntity);
+    prisma.subscription.findFirst.mockResolvedValue({ id: 'sub-row-1', userId: USER });
+
+    const service = await buildService();
+    await service.handleWebhookEvent(body, signatureFor(body));
+
+    expect(prisma.payment.upsert).toHaveBeenCalledWith({
+      where: { razorpayPaymentId: 'pay_123' },
+      create: expect.objectContaining({
+        userId: USER,
+        subscriptionId: 'sub-row-1',
+        razorpayPaymentId: 'pay_123',
+        razorpaySubscriptionId: 'sub_123',
+        status: 'CAPTURED',
+        amount: 50000,
+        currency: 'INR',
+      }),
+      update: {},
+    });
+  });
+
+  it('persists a payment.failed event with the error details', async () => {
+    const paymentEntity = {
+      id: 'pay_456',
+      status: 'failed',
+      amount: 50000,
+      currency: 'INR',
+      order_id: null,
+      error_code: 'BAD_REQUEST_ERROR',
+      error_description: 'Card declined',
+    };
+    const subscriptionEntity = { id: 'sub_123', status: 'active' };
+    const body = paymentWebhookBody('payment.failed', paymentEntity, subscriptionEntity);
+    prisma.subscription.findFirst.mockResolvedValue({ id: 'sub-row-1', userId: USER });
+
+    const service = await buildService();
+    await service.handleWebhookEvent(body, signatureFor(body));
+
+    expect(prisma.payment.upsert).toHaveBeenCalledWith({
+      where: { razorpayPaymentId: 'pay_456' },
+      create: expect.objectContaining({
+        status: 'FAILED',
+        errorCode: 'BAD_REQUEST_ERROR',
+        errorDescription: 'Card declined',
+      }),
+      update: {},
+    });
+  });
+
+  it('still persists a payment event with a null userId when no local subscription matches', async () => {
+    const paymentEntity = {
+      id: 'pay_789',
+      status: 'captured',
+      amount: 50000,
+      currency: 'INR',
+      order_id: null,
+      error_code: null,
+      error_description: null,
+    };
+    const subscriptionEntity = { id: 'sub_unknown', status: 'active' };
+    const body = paymentWebhookBody('payment.captured', paymentEntity, subscriptionEntity);
+    prisma.subscription.findFirst.mockResolvedValue(null);
+
+    const service = await buildService();
+    await service.handleWebhookEvent(body, signatureFor(body));
+
+    expect(prisma.payment.upsert).toHaveBeenCalledWith({
+      where: { razorpayPaymentId: 'pay_789' },
+      create: expect.objectContaining({ userId: undefined, subscriptionId: undefined }),
+      update: {},
+    });
+  });
+});
+
+describe('BillingService.confirmPayment', () => {
+  it('verifies the signature, checks Razorpay, upserts a CAPTURED row, and syncs the subscription', async () => {
+    const signature = paymentSignatureFor('pay_123', 'sub_123');
+    prisma.subscription.findFirst.mockResolvedValue({ id: 'sub-row-1', userId: USER });
+    vi.mocked(fetchRazorpayPayment).mockResolvedValue({
+      id: 'pay_123',
+      status: 'captured',
+      amount: 50000,
+      currency: 'INR',
+      order_id: null,
+      error_code: null,
+      error_description: null,
+    });
+    vi.mocked(fetchRazorpaySubscription).mockResolvedValue({
+      id: 'sub_123',
+      status: 'active',
+      current_start: 1700000000,
+      current_end: 1702592000,
+    });
+
+    const service = await buildService();
+    const result = await service.confirmPayment(USER, {
+      razorpayPaymentId: 'pay_123',
+      razorpaySubscriptionId: 'sub_123',
+      razorpaySignature: signature,
+    });
+
+    expect(result).toEqual({ status: 'CAPTURED' });
+    expect(prisma.payment.upsert).toHaveBeenCalledWith({
+      where: { razorpayPaymentId: 'pay_123' },
+      create: expect.objectContaining({
+        userId: USER,
+        subscriptionId: 'sub-row-1',
+        status: 'CAPTURED',
+        amount: 50000,
+        currency: 'INR',
+      }),
+      update: {},
+    });
+    expect(fetchRazorpaySubscription).toHaveBeenCalledWith(
+      { keyId: 'rzp_test_key', keySecret: 'rzp_test_secret' },
+      'sub_123',
+    );
+    expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
+      where: { razorpaySubscriptionId: 'sub_123' },
+      data: {
+        status: 'ACTIVE',
+        currentPeriodStart: new Date(1700000000 * 1000),
+        currentPeriodEnd: new Date(1702592000 * 1000),
+      },
+    });
+  });
+
+  it('throws on an invalid signature and writes nothing', async () => {
+    const service = await buildService();
+    await expect(
+      service.confirmPayment(USER, {
+        razorpayPaymentId: 'pay_123',
+        razorpaySubscriptionId: 'sub_123',
+        razorpaySignature: 'not-the-right-signature',
+      }),
+    ).rejects.toThrow(InvalidPaymentSignatureException);
+    expect(prisma.payment.upsert).not.toHaveBeenCalled();
+  });
+
+  it('throws when the user has no matching local subscription', async () => {
+    const signature = paymentSignatureFor('pay_123', 'sub_123');
+    prisma.subscription.findFirst.mockResolvedValue(null);
+
+    const service = await buildService();
+    await expect(
+      service.confirmPayment(USER, {
+        razorpayPaymentId: 'pay_123',
+        razorpaySubscriptionId: 'sub_123',
+        razorpaySignature: signature,
+      }),
+    ).rejects.toThrow(UnknownSubscriptionException);
+    expect(prisma.payment.upsert).not.toHaveBeenCalled();
+  });
+
+  it('throws when Razorpay reports the payment as not captured', async () => {
+    const signature = paymentSignatureFor('pay_123', 'sub_123');
+    prisma.subscription.findFirst.mockResolvedValue({ id: 'sub-row-1', userId: USER });
+    vi.mocked(fetchRazorpayPayment).mockResolvedValue({
+      id: 'pay_123',
+      status: 'failed',
+      amount: 50000,
+      currency: 'INR',
+      order_id: null,
+      error_code: 'BAD_REQUEST_ERROR',
+      error_description: 'Card declined',
+    });
+
+    const service = await buildService();
+    await expect(
+      service.confirmPayment(USER, {
+        razorpayPaymentId: 'pay_123',
+        razorpaySubscriptionId: 'sub_123',
+        razorpaySignature: signature,
+      }),
+    ).rejects.toThrow(InvalidPaymentSignatureException);
+    expect(prisma.payment.upsert).not.toHaveBeenCalled();
+  });
+
+  it('throws when Razorpay credentials are not configured', async () => {
+    const service = await buildService({});
+    await expect(
+      service.confirmPayment(USER, {
+        razorpayPaymentId: 'pay_123',
+        razorpaySubscriptionId: 'sub_123',
+        razorpaySignature: 'anything',
+      }),
+    ).rejects.toThrow(BillingNotConfiguredException);
   });
 });
