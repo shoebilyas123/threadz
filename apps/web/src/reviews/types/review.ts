@@ -4,7 +4,6 @@ export interface ReviewOutputPayload {
   factCheck: string[];
   misleading: string[];
   wrongAssumptions: string[];
-  suggestions: string[];
   summary: string;
 }
 

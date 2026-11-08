@@ -2,12 +2,14 @@ import { Editor } from '@tiptap/core';
 import { Document } from '@tiptap/extension-document';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Text } from '@tiptap/extension-text';
+import { Selection } from '@tiptap/pm/state';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ReviewAnchorsExtension,
   addReviewAnchor,
   getReviewAnchorsState,
   seedReviewAnchors,
+  setEmptyResult,
   setPendingRange,
   setReviewCheckpoint,
 } from './review-anchors-extension';
@@ -44,6 +46,21 @@ describe('ReviewAnchorsExtension - checkpoint', () => {
 
     expect(getReviewAnchorsState(e)?.checkpoint).toBe(6 + 'Hi! '.length);
   });
+
+  it('does not advance when text is typed exactly at the checkpoint (cursor-reachable doc end)', () => {
+    // Regression test: after a scan, the checkpoint sits at the doc's cursor-reachable end
+    // (Selection.atEnd, not the raw doc.content.size - that points past the last node's
+    // closing boundary, a position text can never actually land on), and the next keystrokes
+    // land at that exact position. Auto review must still see that new text on the next tick
+    // instead of the checkpoint silently drifting forward with it.
+    const e = createEditor('Hello world');
+    const end = Selection.atEnd(e.state.doc).to;
+    setReviewCheckpoint(e, end);
+
+    e.chain().setTextSelection(end).insertContent(' More text').run();
+
+    expect(getReviewAnchorsState(e)?.checkpoint).toBe(end);
+  });
 });
 
 describe('ReviewAnchorsExtension - pending highlight', () => {
@@ -66,6 +83,28 @@ describe('ReviewAnchorsExtension - pending highlight', () => {
 
     const pending = getReviewAnchorsState(e)?.pending;
     expect(pending).toEqual({ from: 1, to: 18 });
+  });
+});
+
+describe('ReviewAnchorsExtension - empty result', () => {
+  it('is null until set, and clears when set back to null', () => {
+    const e = createEditor('Hello world');
+    expect(getReviewAnchorsState(e)?.emptyResult).toBeNull();
+
+    setEmptyResult(e, { to: 6 });
+    expect(getReviewAnchorsState(e)?.emptyResult).toEqual({ to: 6 });
+
+    setEmptyResult(e, null);
+    expect(getReviewAnchorsState(e)?.emptyResult).toBeNull();
+  });
+
+  it('shifts forward when text is inserted before it', () => {
+    const e = createEditor('Hello world');
+    setEmptyResult(e, { to: 6 });
+
+    e.chain().setTextSelection(1).insertContent('Hi! ').run();
+
+    expect(getReviewAnchorsState(e)?.emptyResult).toEqual({ to: 6 + 'Hi! '.length });
   });
 });
 

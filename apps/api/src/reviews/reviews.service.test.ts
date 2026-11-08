@@ -25,7 +25,6 @@ const emptyOutput = {
   factCheck: [],
   misleading: [],
   wrongAssumptions: [],
-  suggestions: [],
   summary: 'Updated summary.',
 };
 
@@ -33,7 +32,6 @@ const findingOutput = {
   factCheck: ['The claim about X is wrong.'],
   misleading: [],
   wrongAssumptions: [],
-  suggestions: [],
   summary: 'Updated summary.',
 };
 

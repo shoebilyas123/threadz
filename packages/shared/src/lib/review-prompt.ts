@@ -8,8 +8,6 @@ const TYPE_GUIDANCE: Record<ReviewType, string> = {
     'misleading - statements that are technically true but create a false impression, omit a crucial qualifier, or imply something the evidence does not support.',
   WRONG_ASSUMPTION:
     'wrongAssumptions - reasoning that quietly depends on an assumption the text never states and that does not hold up.',
-  SUGGESTION:
-    'suggestions - concrete ways to make the writing clearer, better supported, or more complete. Never suggest a pure style/wording change with no substantive benefit.',
 };
 
 /**
@@ -31,7 +29,6 @@ Requested categories map to these output fields:
 - ${TYPE_GUIDANCE.FACT_CHECK}
 - ${TYPE_GUIDANCE.MISLEADING}
 - ${TYPE_GUIDANCE.WRONG_ASSUMPTION}
-- ${TYPE_GUIDANCE.SUGGESTION}
 
 Always also return "summary": an updated, standalone summary of the ENTIRE note so far (not
 just the new text), in at most ${NOTE_SUMMARY_MAX_WORDS} words. It replaces the previous summary

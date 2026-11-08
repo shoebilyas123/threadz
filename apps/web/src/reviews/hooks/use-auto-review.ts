@@ -8,6 +8,7 @@ import {
 } from '@brainstormer/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
+import { Selection } from '@tiptap/pm/state';
 import { type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -15,9 +16,13 @@ import { createLocalReview, createReview, reviewsKey, usageKey } from '../api/re
 import {
   addReviewAnchor,
   getReviewAnchorsState,
+  setEmptyResult,
   setPendingRange,
   setReviewCheckpoint,
 } from '../lib/review-anchors-extension';
+
+// How long the "All good here!" badge stays up before fading out on its own.
+const EMPTY_RESULT_DURATION_MS = 4000;
 
 /**
  * Drives the Auto review loop: every interval, reviews the new text since the last checkpoint
@@ -51,7 +56,12 @@ export function useAutoReview(
       const state = getReviewAnchorsState(editor);
       if (!state) return;
 
-      const end = editor.state.doc.content.size;
+      // The cursor-reachable end of the doc, not `doc.content.size` - that points past the
+      // last node's closing boundary, a position text can never actually be typed at. Setting
+      // the checkpoint there would leave it permanently "before" wherever the user really types,
+      // so the next tick's remap would drag it forward to match every edit, forever finding
+      // nothing new to scan.
+      const end = Selection.atEnd(editor.state.doc).to;
       const checkpoint = Math.min(state.checkpoint, end);
       if (checkpoint >= end) return;
 
@@ -90,6 +100,9 @@ export function useAutoReview(
         setReviewCheckpoint(editor, end);
         if (result.review) {
           addReviewAnchor(editor, { reviewId: result.review.id, from: checkpoint, to: end });
+        } else {
+          setEmptyResult(editor, { to: end });
+          window.setTimeout(() => setEmptyResult(editor, null), EMPTY_RESULT_DURATION_MS);
         }
         void queryClient.invalidateQueries({ queryKey: reviewsKey(noteId) });
         void queryClient.invalidateQueries({ queryKey: usageKey });

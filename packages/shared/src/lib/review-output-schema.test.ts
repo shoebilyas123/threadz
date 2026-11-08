@@ -7,7 +7,6 @@ describe('reviewOutputSchema', () => {
       factCheck: ['The claim about X is wrong'],
       misleading: [],
       wrongAssumptions: [],
-      suggestions: [],
       summary: 'A short summary.',
     });
     expect(result.success).toBe(true);
@@ -25,7 +24,6 @@ describe('isEmptyReviewOutput', () => {
         factCheck: [],
         misleading: [],
         wrongAssumptions: [],
-        suggestions: [],
         summary: 'Still a summary.',
       }),
     ).toBe(true);
@@ -34,10 +32,9 @@ describe('isEmptyReviewOutput', () => {
   it('is false when any category has a finding', () => {
     expect(
       isEmptyReviewOutput({
-        factCheck: [],
+        factCheck: ['The claim about X is wrong'],
         misleading: [],
         wrongAssumptions: [],
-        suggestions: ['Consider adding a source.'],
         summary: 'A summary.',
       }),
     ).toBe(false);

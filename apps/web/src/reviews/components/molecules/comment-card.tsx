@@ -3,7 +3,7 @@ import { REVIEW_TYPE_LABELS, type ReviewType } from '@brainstormer/shared';
 import { Minus, Sparkles } from 'lucide-react';
 import type { AskOutputPayload, ReviewOutputPayload, ReviewRecord } from '../../types/review';
 
-const SECTION_ORDER: ReviewType[] = ['FACT_CHECK', 'MISLEADING', 'WRONG_ASSUMPTION', 'SUGGESTION'];
+const SECTION_ORDER: ReviewType[] = ['FACT_CHECK', 'MISLEADING', 'WRONG_ASSUMPTION'];
 
 type ReviewOutputListKey = Exclude<keyof ReviewOutputPayload, 'summary'>;
 
@@ -11,7 +11,6 @@ const SECTION_KEY: Record<ReviewType, ReviewOutputListKey> = {
   FACT_CHECK: 'factCheck',
   MISLEADING: 'misleading',
   WRONG_ASSUMPTION: 'wrongAssumptions',
-  SUGGESTION: 'suggestions',
 };
 
 function formatTime(iso: string): string {
@@ -27,8 +26,9 @@ interface Props {
 
 /**
  * Renders a saved review as a gutter/list card, with per-type sections or a plain Q&A layout.
- * Collapsed, it caps at 100px with a bottom fade and expands on click; expanded, only the
- * top-right "−" button collapses it again, so reading or selecting the text doesn't close it.
+ * Collapsed, it caps at 100px with a bottom fade and expands on click; expanded, it's a fixed
+ * 240px with its content scrolling (no visible scrollbar) and only the top-right "−" button
+ * collapses it again, so reading or selecting the text doesn't close it.
  */
 export function CommentCard({ review, removed, expanded, onToggleExpand }: Props) {
   const isAsk = review.kind === 'ASK';
@@ -91,7 +91,7 @@ export function CommentCard({ review, removed, expanded, onToggleExpand }: Props
   return (
     <div
       aria-expanded={true}
-      className="review-comment-reveal bg-card border-border relative rounded-sm border p-3 text-sm shadow-popover"
+      className="review-comment-reveal bg-card border-border relative h-[316px] rounded-sm border p-3 text-sm shadow-popover"
     >
       <button
         type="button"
@@ -104,8 +104,10 @@ export function CommentCard({ review, removed, expanded, onToggleExpand }: Props
       >
         <Minus className="size-3.5" />
       </button>
-      {header}
-      {body}
+      <div className="scrollbar-hide h-full overflow-y-auto">
+        {header}
+        {body}
+      </div>
     </div>
   );
 }
