@@ -19,10 +19,10 @@ describe('reviewUnits', () => {
     expect(reviewUnits(1)).toBe(1);
   });
 
-  it('charges one unit per started block of 256 words', () => {
-    expect(reviewUnits(256)).toBe(1);
-    expect(reviewUnits(257)).toBe(2);
-    expect(reviewUnits(512)).toBe(2);
-    expect(reviewUnits(600)).toBe(3);
+  it('charges one unit per started block of 120 words', () => {
+    expect(reviewUnits(120)).toBe(1);
+    expect(reviewUnits(121)).toBe(2);
+    expect(reviewUnits(240)).toBe(2);
+    expect(reviewUnits(241)).toBe(3);
   });
 });
