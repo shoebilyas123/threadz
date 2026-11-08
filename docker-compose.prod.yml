@@ -1,0 +1,107 @@
+name: brainstormer-prod
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.35.0
+    restart: unless-stopped
+    command: azurite --blobHost 0.0.0.0 --location /data --skipApiVersionCheck
+    volumes:
+      - azurite-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'nc -z 127.0.0.1 10000']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: brainstormer-api-prod
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      WEB_ORIGIN: ${WEB_ORIGIN}
+      COOKIE_SECURE: 'true'
+      THROTTLE_TTL_MS: ${THROTTLE_TTL_MS:-60000}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-120}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      OTP_PEPPER: ${OTP_PEPPER}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-Threadz <onboarding@resend.dev>}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      BYO_ENCRYPTION_KEY: ${BYO_ENCRYPTION_KEY:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      RAZORPAY_PLAN_INR_MONTHLY: ${RAZORPAY_PLAN_INR_MONTHLY:-}
+      RAZORPAY_PLAN_INR_YEARLY: ${RAZORPAY_PLAN_INR_YEARLY:-}
+      RAZORPAY_PLAN_USD_MONTHLY: ${RAZORPAY_PLAN_USD_MONTHLY:-}
+      RAZORPAY_PLAN_USD_YEARLY: ${RAZORPAY_PLAN_USD_YEARLY:-}
+      BILLING_FALLBACK_COUNTRY: ${BILLING_FALLBACK_COUNTRY:-}
+      AZURE_STORAGE_CONTAINER: ${AZURE_STORAGE_CONTAINER:-brainstormer}
+      AZURE_BLOB_PUBLIC_URL: ${AZURE_BLOB_PUBLIC_URL:-}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      azurite:
+        condition: service_started
+    networks:
+      - internal
+
+  caddy:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.caddy
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    image: brainstormer-caddy-prod
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:8080:80'
+    networks:
+      - internal
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - caddy
+    networks:
+      - internal
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
+  azurite-data:

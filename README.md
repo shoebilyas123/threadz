@@ -95,6 +95,42 @@ placement, hook location, export rules, file size, import cycles and module boun
 checkers are proven against planted violations in `apps/web/scripts/__fixtures__/` by tests that
 run in CI.
 
+## Production deployment (home server + Cloudflare Tunnel)
+
+Everything runs through `docker-compose.prod.yml`: Postgres, Azurite, the API, a Caddy
+container (serves the web build and reverse-proxies `/api/*` to the API, same origin), and
+`cloudflared`. Only Caddy's port is published, and only to `127.0.0.1`, so the server is not
+directly reachable from the internet — the tunnel is the sole public ingress.
+
+**One-time setup, on the home server:**
+
+```sh
+cloudflared tunnel login
+cloudflared tunnel create threadz-prod
+# In the Cloudflare Zero Trust dashboard: Networks → Tunnels → threadz-prod →
+# add a Public Hostname route for your domain → service http://caddy:80
+cloudflared tunnel token threadz-prod   # copy this into CLOUDFLARE_TUNNEL_TOKEN below
+```
+
+```sh
+cp .env.production.example .env.production
+# fill in WEB_ORIGIN, CLOUDFLARE_TUNNEL_TOKEN, POSTGRES_PASSWORD, and the three secrets:
+printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\n' \
+  "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" "$(openssl rand -base64 32)"
+```
+
+**Start/update:**
+
+```sh
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+Migrations run automatically on API container startup (`prisma migrate deploy` before
+`node dist/main.js`). To redeploy after a `git pull`, just re-run the same command.
+
+`.env.production` is gitignored and must never be committed — only `.env.production.example`
+(the template) is tracked.
+
 ## Layout
 
 ```
