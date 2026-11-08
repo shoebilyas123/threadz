@@ -1,3 +1,5 @@
+import { APP_NAME } from '@brainstormer/shared';
+
 const CHECKOUT_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
 export interface RazorpayPaymentResponse {
@@ -56,7 +58,7 @@ export async function openCheckout(params: {
     const checkout = new Razorpay({
       key: params.keyId,
       subscription_id: params.subscriptionId,
-      name: 'Brainstormer',
+      name: APP_NAME,
       handler: (response) => resolve(response),
       modal: { ondismiss: () => resolve(null) },
     });

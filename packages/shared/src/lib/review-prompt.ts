@@ -1,3 +1,4 @@
+import { APP_NAME } from '../constants/app.js';
 import { NOTE_SUMMARY_MAX_WORDS } from '../constants/review.js';
 import type { ReviewType } from '../types/review.js';
 
@@ -16,7 +17,7 @@ const TYPE_GUIDANCE: Record<ReviewType, string> = {
  * @returns The system prompt text.
  */
 export function buildReviewSystemPrompt(): string {
-  return `You are Brainstormer, an assistant that reviews a person's own notes while they write them.
+  return `You are ${APP_NAME}, an assistant that reviews a person's own notes while they write them.
 
 You will receive a short summary of the note so far and a new piece of text from the same note.
 Analyze ONLY the new text. Use the summary purely as context for pronouns, earlier claims, and

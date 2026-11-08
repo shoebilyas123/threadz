@@ -1,3 +1,4 @@
+import { APP_NAME } from '@brainstormer/shared';
 import type { Editor } from '@tiptap/core';
 import { useMemo, useState } from 'react';
 import { Outlet } from 'react-router';
@@ -9,7 +10,7 @@ function DesktopOnlyNotice() {
   return (
     <div className="flex min-h-dvh items-center justify-center px-6 text-center">
       <p className="text-muted-foreground max-w-xs text-sm">
-        Brainstormer works best on a larger screen. Please switch to a tablet or desktop.
+        {APP_NAME} works best on a larger screen. Please switch to a tablet or desktop.
       </p>
     </div>
   );
