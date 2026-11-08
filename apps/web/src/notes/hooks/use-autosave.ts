@@ -1,5 +1,7 @@
 import { api } from '@/globals';
+import { api as reviewsApi } from '@/reviews';
 import { AUTOSAVE_DEBOUNCE_MS } from '@brainstormer/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { updateNote } from '../api/notes';
 
@@ -36,6 +38,7 @@ export function useAutosave({
   initialVersion,
   initialContent,
 }: UseAutosaveOptions): UseAutosaveResult {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [version, setVersionState] = useState(initialVersion);
 
@@ -72,6 +75,10 @@ export function useAutosave({
         setVersionState(result.version);
         setStatus('saved');
         isSaving.current = false;
+        // A saved edit may have deleted text a review was scanning - the server prunes any
+        // review whose text is now gone as part of this same save, so refresh the list to
+        // pick that up rather than waiting for some unrelated refetch.
+        void queryClient.invalidateQueries({ queryKey: reviewsApi.reviewsKey(noteId) });
         // Only chain into another save when newer content arrived while this one was in
         // flight. A failed attempt never auto-retries - the next edit's scheduleSave does.
         if (latestContent.current !== savedContent.current) flush();
@@ -85,7 +92,7 @@ export function useAutosave({
           setStatus('error');
         }
       });
-  }, [noteId]);
+  }, [noteId, queryClient]);
 
   const scheduleSave = useCallback(
     (content: string) => {

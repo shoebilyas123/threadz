@@ -1,5 +1,7 @@
 import { api } from '@/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as notesApi from '../api/notes';
 import { useAutosave } from './use-autosave';
@@ -10,6 +12,15 @@ vi.mock('../api/notes', async () => {
 });
 
 const updateNote = vi.mocked(notesApi.updateNote);
+
+function renderUseAutosave(options: Parameters<typeof useAutosave>[0]) {
+  const queryClient = new QueryClient();
+  return renderHook(() => useAutosave(options), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+}
 
 beforeEach(() => {
   updateNote.mockReset();
@@ -22,15 +33,13 @@ afterEach(() => {
 
 describe('useAutosave', () => {
   it('does not save before the debounce elapses', () => {
-    renderHook(() => useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }));
+    renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
     expect(updateNote).not.toHaveBeenCalled();
   });
 
   it('saves the latest content once the debounce elapses, sending the known version', async () => {
     updateNote.mockResolvedValue({ id: 'n1', name: 'Note', folderId: 'f1', version: 2 });
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result } = renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
 
     act(() => result.current.scheduleSave('# Hello'));
     await act(() => vi.runAllTimersAsync());
@@ -42,9 +51,7 @@ describe('useAutosave', () => {
 
   it('coalesces rapid edits into a single save', async () => {
     updateNote.mockResolvedValue({ id: 'n1', name: 'Note', folderId: 'f1', version: 2 });
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result } = renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
 
     act(() => result.current.scheduleSave('a'));
     act(() => vi.advanceTimersByTime(500));
@@ -58,9 +65,11 @@ describe('useAutosave', () => {
   });
 
   it('does not save content that matches what was already saved', async () => {
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: 'same' }),
-    );
+    const { result } = renderUseAutosave({
+      noteId: 'n1',
+      initialVersion: 1,
+      initialContent: 'same',
+    });
 
     act(() => result.current.scheduleSave('same'));
     await act(() => vi.runAllTimersAsync());
@@ -70,9 +79,7 @@ describe('useAutosave', () => {
 
   it('enters a conflict state on 409 and stops retrying until resolved', async () => {
     updateNote.mockRejectedValue(new api.ApiError(409, 'This note changed elsewhere'));
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result } = renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
 
     act(() => result.current.scheduleSave('conflicting edit'));
     await act(() => vi.runAllTimersAsync());
@@ -87,9 +94,7 @@ describe('useAutosave', () => {
 
   it('resumes saving after applyServerSnapshot clears a conflict', async () => {
     updateNote.mockRejectedValueOnce(new api.ApiError(409, 'This note changed elsewhere'));
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result } = renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
 
     act(() => result.current.scheduleSave('first attempt'));
     await act(() => vi.runAllTimersAsync());
@@ -112,9 +117,7 @@ describe('useAutosave', () => {
 
   it('sets an error status on a non-conflict failure, without entering conflict mode', async () => {
     updateNote.mockRejectedValue(new api.ApiError(500, 'Something went wrong'));
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result } = renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
 
     act(() => result.current.scheduleSave('edit'));
     await act(() => vi.runAllTimersAsync());
@@ -124,9 +127,7 @@ describe('useAutosave', () => {
 
   it('renameNote moves the version baseline without touching pending content', async () => {
     updateNote.mockResolvedValue({ id: 'n1', name: 'Renamed', folderId: 'f1', version: 7 });
-    const { result } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result } = renderUseAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' });
 
     act(() => result.current.scheduleSave('typed but not saved yet'));
     await act(() => result.current.renameNote('Renamed'));
@@ -146,9 +147,11 @@ describe('useAutosave', () => {
 
   it('flushes a pending save immediately on unmount', async () => {
     updateNote.mockResolvedValue({ id: 'n1', name: 'Note', folderId: 'f1', version: 2 });
-    const { result, unmount } = renderHook(() =>
-      useAutosave({ noteId: 'n1', initialVersion: 1, initialContent: '' }),
-    );
+    const { result, unmount } = renderUseAutosave({
+      noteId: 'n1',
+      initialVersion: 1,
+      initialContent: '',
+    });
 
     act(() => result.current.scheduleSave('about to leave'));
     unmount();

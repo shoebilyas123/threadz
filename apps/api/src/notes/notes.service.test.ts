@@ -12,6 +12,10 @@ const prisma = {
     update: vi.fn<() => unknown>(),
     deleteMany: vi.fn<() => unknown>(),
   },
+  review: {
+    findMany: vi.fn<() => unknown>(),
+    deleteMany: vi.fn<() => unknown>(),
+  },
 };
 
 const USER = 'user-1';
@@ -28,6 +32,8 @@ async function buildService(): Promise<NotesService> {
 beforeEach(() => {
   prisma.folder.findFirst.mockReset();
   for (const fn of Object.values(prisma.note)) fn.mockReset();
+  prisma.review.findMany.mockReset().mockResolvedValue([]);
+  prisma.review.deleteMany.mockReset();
 });
 
 describe('NotesService.create', () => {
@@ -140,6 +146,60 @@ describe('NotesService.update', () => {
       ConflictException,
     );
     expect(prisma.note.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotesService.update - orphaned reviews', () => {
+  it('never checks reviews on a rename/move-only update', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'New', folderId: null, version: 6 });
+    const service = await buildService();
+
+    await service.update(USER, 'n1', { name: 'New' });
+
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes a review whose scanned text is entirely gone from the saved content', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: null, version: 6 });
+    prisma.review.findMany.mockResolvedValue([{ id: 'r1', reviewedText: 'The claim about X' }]);
+    const service = await buildService();
+
+    await service.update(USER, 'n1', { content: 'A totally different paragraph.', version: 5 });
+
+    expect(prisma.review.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['r1'] } } });
+  });
+
+  it('keeps a review whose scanned text is still present', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: null, version: 6 });
+    prisma.review.findMany.mockResolvedValue([{ id: 'r1', reviewedText: 'The claim about X' }]);
+    const service = await buildService();
+
+    await service.update(USER, 'n1', {
+      content: 'Some intro.\n\nThe claim about X is still here.',
+      version: 5,
+    });
+
+    expect(prisma.review.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('does not false-positive on whitespace or Markdown-escaping differences alone', async () => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: null, version: 6 });
+    prisma.review.findMany.mockResolvedValue([
+      { id: 'r1', reviewedText: 'Costs *less* than $5 (roughly)' },
+    ]);
+    const service = await buildService();
+
+    // The same text, re-serialized to Markdown: escaped punctuation and a reflowed line break.
+    await service.update(USER, 'n1', {
+      content: 'Costs \\*less\\* than $5\n\\(roughly\\)',
+      version: 5,
+    });
+
+    expect(prisma.review.deleteMany).not.toHaveBeenCalled();
   });
 });
 

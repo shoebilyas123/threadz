@@ -20,6 +20,7 @@ interface Props {
   editor: Editor;
   reviews: ReviewRecord[];
   containerRef: RefObject<HTMLDivElement | null>;
+  onDelete: (reviewId: string) => void;
 }
 
 /**
@@ -27,19 +28,17 @@ interface Props {
  * order (pushed down within a side on overlap), and draws a leader line from the end of each
  * scanned text block to its card.
  */
-export function CommentGutters({ editor, reviews, containerRef }: Props) {
-  const anchorsState = useEditorState({
+export function CommentGutters({ editor, reviews, containerRef, onDelete }: Props) {
+  const anchors = useEditorState({
     editor,
-    selector: ({ editor: instance }) => getReviewAnchorsState(instance),
+    selector: ({ editor: instance }) => getReviewAnchorsState(instance)?.anchors,
   });
   const { isExpanded, toggle } = useExpandedReviews(reviews);
 
   const [heights, setHeights] = useState<Record<string, number>>({});
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  const anchorsById = new Map(
-    (anchorsState?.anchors ?? []).map((anchor) => [anchor.reviewId, anchor]),
-  );
+  const anchorsById = new Map((anchors ?? []).map((anchor) => [anchor.reviewId, anchor]));
   const containerRect = containerRef.current?.getBoundingClientRect();
   const containerTop = containerRect?.top ?? 0;
   const containerLeft = containerRect?.left ?? 0;
@@ -53,7 +52,8 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
       // text (per the UI reference) - using the same point here is what keeps the card and the
       // start of its own line together; a scanned block can span several paragraphs, so anchoring
       // the card to `anchor.from` instead (the block's start) could leave it far from the line.
-      const leaderEnd = editor.view.coordsAtPos(anchor.to);
+      const pos = Math.min(anchor.to, editor.state.doc.content.size);
+      const leaderEnd = editor.view.coordsAtPos(pos);
       const leaderFrom = { x: leaderEnd.left - containerLeft, y: leaderEnd.top - containerTop };
       return [{ review, anchor, anchorY: leaderFrom.y, leaderFrom }];
     })
@@ -141,6 +141,7 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
               removed={anchor.removed}
               expanded={isExpanded(review.id)}
               onToggleExpand={() => toggle(review.id)}
+              onDelete={() => onDelete(review.id)}
             />
           </div>
         );

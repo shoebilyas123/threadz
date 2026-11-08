@@ -62,3 +62,15 @@ export const createLocalReviewSchema = z
   });
 
 export type CreateLocalReviewDto = z.infer<typeof createLocalReviewSchema>;
+
+export const updateReviewAnchorSchema = z
+  .object({
+    anchorFrom: z.number().int().nonnegative(),
+    anchorTo: z.number().int().nonnegative(),
+  })
+  .refine((value) => value.anchorTo >= value.anchorFrom, {
+    message: 'anchorTo must not be before anchorFrom',
+    path: ['anchorTo'],
+  });
+
+export type UpdateReviewAnchorDto = z.infer<typeof updateReviewAnchorSchema>;

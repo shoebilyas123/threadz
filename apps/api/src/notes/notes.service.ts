@@ -22,6 +22,17 @@ export interface NoteDetail extends NoteRow {
 
 const SUMMARY_SELECT = { id: true, name: true, folderId: true, version: true } as const;
 
+// Undoes Markdown backslash-escaping of punctuation (the saved content is Markdown-serialized
+// while a review's `reviewedText` is plain extracted text, so typed punctuation can round-trip
+// escaped even though nothing meaningful changed) and collapses whitespace runs, so a review's
+// text is compared to the note's content on its actual characters, not incidental formatting.
+function normalizeForMatch(text: string): string {
+  return text
+    .replace(/\\([*_`[\]()#>~\\])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 @Injectable()
 export class NotesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -93,7 +104,7 @@ export class NotesService {
       throw new ConflictException('This note changed elsewhere');
     }
 
-    return this.prisma.note.update({
+    const save = this.prisma.note.update({
       where: { id },
       data: {
         ...(dto.name === undefined ? {} : { name: dto.name }),
@@ -103,6 +114,35 @@ export class NotesService {
       },
       select: SUMMARY_SELECT,
     });
+
+    if (dto.content === undefined) return save;
+
+    const [, updated] = await Promise.all([this.pruneOrphanedReviews(id, dto.content), save]);
+    return updated;
+  }
+
+  /**
+   * Deletes any of a note's reviews whose scanned text no longer appears anywhere in the note's
+   * just-saved content - the server-side source of truth for "this review's block was deleted",
+   * independent of (and not trusting) whatever the client's own live editor state believes.
+   * @param noteId The note being saved.
+   * @param content The note's new Markdown content.
+   */
+  private async pruneOrphanedReviews(noteId: string, content: string): Promise<void> {
+    const reviews = await this.prisma.review.findMany({
+      where: { noteId },
+      select: { id: true, reviewedText: true },
+    });
+    if (reviews.length === 0) return;
+
+    const normalizedContent = normalizeForMatch(content);
+    const staleIds = reviews
+      .filter((review) => !normalizedContent.includes(normalizeForMatch(review.reviewedText)))
+      .map((review) => review.id);
+
+    if (staleIds.length > 0) {
+      await this.prisma.review.deleteMany({ where: { id: { in: staleIds } } });
+    }
   }
 
   /**

@@ -11,7 +11,12 @@ import { ReviewsService } from './reviews.service.js';
 
 const prisma = {
   note: { findFirst: vi.fn<() => unknown>(), update: vi.fn<() => unknown>() },
-  review: { findMany: vi.fn<() => unknown>(), create: vi.fn<() => unknown>() },
+  review: {
+    findMany: vi.fn<() => unknown>(),
+    create: vi.fn<() => unknown>(),
+    deleteMany: vi.fn<() => unknown>(),
+    updateMany: vi.fn<() => unknown>(),
+  },
 };
 const llm = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 const usage = { ensureQuota: vi.fn<() => unknown>(), record: vi.fn<() => unknown>() };
@@ -65,6 +70,8 @@ beforeEach(() => {
   prisma.note.update.mockReset().mockResolvedValue({});
   prisma.review.findMany.mockReset();
   prisma.review.create.mockReset();
+  prisma.review.deleteMany.mockReset();
+  prisma.review.updateMany.mockReset();
   llm.review.mockReset();
   llm.ask.mockReset();
   usage.ensureQuota.mockReset().mockResolvedValue(undefined);
@@ -433,5 +440,48 @@ describe('ReviewsService.list', () => {
     expect(prisma.review.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ orderBy: { createdAt: 'asc' } }),
     );
+  });
+});
+
+describe('ReviewsService.delete', () => {
+  it('deletes a review the user owns', async () => {
+    prisma.review.deleteMany.mockResolvedValue({ count: 1 });
+    const service = await buildService();
+
+    await expect(service.delete(USER, 'review-1')).resolves.toBeUndefined();
+    expect(prisma.review.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'review-1', userId: USER },
+    });
+  });
+
+  it('throws NotFoundException when nothing was deleted', async () => {
+    prisma.review.deleteMany.mockResolvedValue({ count: 0 });
+    const service = await buildService();
+
+    await expect(service.delete(USER, 'review-1')).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('ReviewsService.updateAnchor', () => {
+  it('re-anchors a review the user owns', async () => {
+    prisma.review.updateMany.mockResolvedValue({ count: 1 });
+    const service = await buildService();
+
+    await expect(
+      service.updateAnchor(USER, 'review-1', { anchorFrom: 5, anchorTo: 15 }),
+    ).resolves.toBeUndefined();
+    expect(prisma.review.updateMany).toHaveBeenCalledWith({
+      where: { id: 'review-1', userId: USER },
+      data: { anchorFrom: 5, anchorTo: 15 },
+    });
+  });
+
+  it('throws NotFoundException when nothing was updated', async () => {
+    prisma.review.updateMany.mockResolvedValue({ count: 0 });
+    const service = await buildService();
+
+    await expect(
+      service.updateAnchor(USER, 'review-1', { anchorFrom: 5, anchorTo: 15 }),
+    ).rejects.toThrow(NotFoundException);
   });
 });

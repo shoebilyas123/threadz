@@ -14,8 +14,14 @@ import { useReviewSettings } from '../../hooks/use-review-settings';
 
 const MODE_LABELS: Record<ReviewMode, string> = { MANUAL: 'Manual', AUTO: 'Auto' };
 
-function clampInterval(value: number): number {
-  return Math.min(REVIEW_INTERVAL_MAX_SEC, Math.max(REVIEW_INTERVAL_MIN_SEC, value));
+function getIntervalError(raw: string): string | null {
+  if (raw.trim() === '') return 'Enter an interval.';
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed)) return 'Enter a whole number.';
+  if (parsed < REVIEW_INTERVAL_MIN_SEC || parsed > REVIEW_INTERVAL_MAX_SEC) {
+    return `Enter a value between ${REVIEW_INTERVAL_MIN_SEC} and ${REVIEW_INTERVAL_MAX_SEC} seconds.`;
+  }
+  return null;
 }
 
 /**
@@ -25,8 +31,16 @@ function clampInterval(value: number): number {
 export function ReviewSettingsMenu() {
   const { settings, update } = useReviewSettings();
   const [intervalDraft, setIntervalDraft] = useState('');
+  const [syncedIntervalSec, setSyncedIntervalSec] = useState(settings?.intervalSec);
 
   if (!settings) return null;
+
+  if (settings.intervalSec !== syncedIntervalSec) {
+    setSyncedIntervalSec(settings.intervalSec);
+    setIntervalDraft(String(settings.intervalSec));
+  }
+
+  const intervalError = getIntervalError(intervalDraft);
 
   const toggleType = (type: ReviewType, checked: boolean) => {
     const types = checked ? [...settings.types, type] : settings.types.filter((t) => t !== type);
@@ -35,11 +49,14 @@ export function ReviewSettingsMenu() {
   };
 
   const commitInterval = () => {
-    const parsed = Number.parseInt(intervalDraft, 10);
-    if (Number.isFinite(parsed)) {
-      update.mutate({ ...settings, intervalSec: clampInterval(parsed) });
+    if (getIntervalError(intervalDraft)) {
+      setIntervalDraft(String(settings.intervalSec));
+      return;
     }
-    setIntervalDraft('');
+    const parsed = Number.parseInt(intervalDraft, 10);
+    if (parsed !== settings.intervalSec) {
+      update.mutate({ ...settings, intervalSec: parsed });
+    }
   };
 
   return (
@@ -89,7 +106,7 @@ export function ReviewSettingsMenu() {
               min={REVIEW_INTERVAL_MIN_SEC}
               max={REVIEW_INTERVAL_MAX_SEC}
               disabled={settings.mode !== 'AUTO'}
-              value={intervalDraft || String(settings.intervalSec)}
+              value={intervalDraft}
               onChange={(event) => setIntervalDraft(event.target.value)}
               onBlur={commitInterval}
               aria-label="Review interval in seconds"
@@ -99,6 +116,11 @@ export function ReviewSettingsMenu() {
               s
             </span>
           </div>
+          {settings.mode === 'AUTO' && intervalError && (
+            <p role="alert" className="text-destructive text-xs">
+              {intervalError}
+            </p>
+          )}
         </section>
 
         <section className="space-y-2">

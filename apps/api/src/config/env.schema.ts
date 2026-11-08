@@ -46,6 +46,7 @@ export const envSchema = z.object({
   RAZORPAY_PLAN_INR_YEARLY: z.string().optional(),
   RAZORPAY_PLAN_USD_MONTHLY: z.string().optional(),
   RAZORPAY_PLAN_USD_YEARLY: z.string().optional(),
+  BILLING_FALLBACK_COUNTRY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

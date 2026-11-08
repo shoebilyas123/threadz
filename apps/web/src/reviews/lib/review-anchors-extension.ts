@@ -46,7 +46,13 @@ function applyAction(state: ReviewAnchorsState, action: Action): ReviewAnchorsSt
     case 'addAnchor':
       return { ...state, anchors: [...state.anchors, { ...action.anchor, removed: false }] };
     case 'seedAnchors':
-      return { ...state, anchors: action.anchors.map((anchor) => ({ ...anchor, removed: false })) };
+      return {
+        ...state,
+        anchors: action.anchors.map((anchor) => ({
+          ...anchor,
+          removed: anchor.to <= anchor.from,
+        })),
+      };
   }
 }
 
@@ -66,18 +72,22 @@ function remap(
   // drift forward with every later keystroke and never again see new text to scan.
   const checkpoint = tr.mapping.map(state.checkpoint, -1);
   const pending = state.pending
-    ? { from: tr.mapping.map(state.pending.from, -1), to: tr.mapping.map(state.pending.to, 1) }
+    ? { from: tr.mapping.map(state.pending.from, 1), to: tr.mapping.map(state.pending.to, -1) }
     : null;
-  const emptyResult = state.emptyResult ? { to: tr.mapping.map(state.emptyResult.to, 1) } : null;
+  const emptyResult = state.emptyResult ? { to: tr.mapping.map(state.emptyResult.to, -1) } : null;
 
   const anchors = state.anchors.map((anchor) => {
     if (anchor.removed) {
-      const pos = tr.mapping.map(anchor.from);
+      const pos = tr.mapping.map(anchor.from, -1);
       return { ...anchor, from: pos, to: pos };
     }
-    const from = tr.mapping.map(anchor.from, -1);
-    const to = tr.mapping.map(anchor.to, 1);
-    return { ...anchor, from, to, removed: to <= from };
+    const from = tr.mapping.map(anchor.from, 1);
+    const to = tr.mapping.map(anchor.to, -1);
+    if (to <= from) {
+      const pinned = Math.min(from, to);
+      return { ...anchor, from: pinned, to: pinned, removed: true };
+    }
+    return { ...anchor, from, to, removed: false };
   });
 
   return { checkpoint, pending, emptyResult, anchors };
@@ -155,12 +165,23 @@ export function setReviewCheckpoint(editor: Editor, pos: number): void {
   );
 }
 
-/** Seeds anchors restored from the server (on note load) at their last-saved positions. */
+/**
+ * Seeds anchors restored from the server (on note load) at their last-saved positions. Clamped
+ * against the freshly-loaded doc's size, since a note edited (and shortened) in a prior session
+ * can leave a stale `anchorTo` past the current document's end - seeding that unclamped would
+ * crash the first `coordsAtPos` call made against it.
+ */
 export function seedReviewAnchors(
   editor: Editor,
   anchors: { reviewId: string; from: number; to: number }[],
 ): void {
+  const docSize = editor.state.doc.content.size;
+  const clamped = anchors.map((anchor) => ({
+    ...anchor,
+    from: Math.min(anchor.from, docSize),
+    to: Math.min(anchor.to, docSize),
+  }));
   editor.view.dispatch(
-    editor.state.tr.setMeta(reviewAnchorsPluginKey, { type: 'seedAnchors', anchors }),
+    editor.state.tr.setMeta(reviewAnchorsPluginKey, { type: 'seedAnchors', anchors: clamped }),
   );
 }

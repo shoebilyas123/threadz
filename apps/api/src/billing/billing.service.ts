@@ -1,10 +1,11 @@
-import type { Currency, SubscriptionInterval } from '@brainstormer/shared';
+import { PRICES, type Currency, type SubscriptionInterval } from '@brainstormer/shared';
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ENV } from '../config/env.js';
 import type { Env } from '../config/env.schema.js';
 import { PaymentStatus, SubscriptionStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { ConfirmPaymentDto } from './billing.dto.js';
+import { toCurrency } from './currency.js';
 import {
   BillingNotConfiguredException,
   InvalidPaymentSignatureException,
@@ -57,6 +58,11 @@ export interface CreateSubscriptionResult {
 
 export interface ConfirmPaymentResult {
   status: 'CAPTURED';
+}
+
+export interface PricingSummary {
+  currency: Currency;
+  prices: Record<SubscriptionInterval, number>;
 }
 
 export interface SubscriptionHistoryEntry {
@@ -146,6 +152,15 @@ export class BillingService {
     });
 
     return { subscriptionId: subscription.id, keyId: creds.keyId };
+  }
+
+  /**
+   * Looks up the prices to show for a currency, already resolved from the caller's country.
+   * @param currency The currency to price in.
+   * @returns The currency and its monthly/yearly amounts, in the smallest unit.
+   */
+  getPricing(currency: Currency): PricingSummary {
+    return { currency, prices: PRICES[currency] };
   }
 
   /**
@@ -259,7 +274,7 @@ export class BillingService {
         razorpayOrderId: payment.order_id,
         status: PaymentStatus.CAPTURED,
         amount: payment.amount,
-        currency: payment.currency.toUpperCase() as Currency,
+        currency: toCurrency(payment.currency) ?? subscription.currency,
       },
       update: {},
     });
@@ -337,11 +352,17 @@ export class BillingService {
     const matched = subscriptionEntity?.id
       ? await this.prisma.subscription.findFirst({
           where: { razorpaySubscriptionId: subscriptionEntity.id },
-          select: { id: true, userId: true },
+          select: { id: true, userId: true, currency: true },
         })
       : null;
     if (subscriptionEntity?.id && !matched) {
       this.logger.warn(`No local subscription for Razorpay subscription ${subscriptionEntity.id}`);
+    }
+
+    const currency = toCurrency(payment.currency) ?? matched?.currency;
+    if (!currency) {
+      this.logger.warn(`Unresolvable currency from Razorpay payment ${payment.id}`);
+      return;
     }
 
     await this.prisma.payment.upsert({
@@ -354,7 +375,7 @@ export class BillingService {
         razorpayOrderId: payment.order_id,
         status,
         amount: payment.amount,
-        currency: payment.currency.toUpperCase() as Currency,
+        currency,
         errorCode: payment.error_code,
         errorDescription: payment.error_description,
       },

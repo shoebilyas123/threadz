@@ -1,16 +1,10 @@
 import { components, lib } from '@/globals';
-import {
-  CURRENCIES,
-  type Currency,
-  INR_TIMEZONE,
-  PRICES,
-  SUBSCRIPTION_INTERVALS,
-  type SubscriptionInterval,
-} from '@brainstormer/shared';
+import { SUBSCRIPTION_INTERVALS, type SubscriptionInterval } from '@brainstormer/shared';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useBilling } from '../../hooks/use-billing';
 import { useBillingHistory } from '../../hooks/use-billing-history';
+import { usePricing } from '../../hooks/use-pricing';
 import { daysUntil } from '../../lib/days-until';
 import { formatPrice } from '../../lib/format-price';
 
@@ -21,23 +15,15 @@ const INTERVAL_LABELS: Record<SubscriptionInterval, string> = {
 
 const URGENT_DAYS_REMAINING = 10;
 
-function defaultCurrency(): Currency {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone === INR_TIMEZONE ? 'INR' : 'USD';
-  } catch {
-    return 'USD';
-  }
-}
-
 /** Settings page card showing the user's plan/usage, subscribe/cancel controls, and history. */
 export function BillingSettings() {
   const { usage, subscribe, cancel } = useBilling();
   const history = useBillingHistory();
-  const [currency, setCurrency] = useState<Currency>(defaultCurrency);
+  const pricing = usePricing();
   const [billingInterval, setBillingInterval] = useState<SubscriptionInterval>('MONTHLY');
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
-  if (usage.isPending) {
+  if (usage.isPending || pricing.isPending) {
     return (
       <div className="space-y-3">
         <components.Skeleton className="h-9 w-full" />
@@ -45,6 +31,8 @@ export function BillingSettings() {
       </div>
     );
   }
+
+  if (!pricing.data) return null;
 
   const summary = usage.data;
   const isPaid = summary?.plan === 'PAID';
@@ -96,27 +84,6 @@ export function BillingSettings() {
         ) : (
           <>
             <div className="space-y-2">
-              <components.Label>Currency</components.Label>
-              <div className="bg-muted flex rounded-full p-1">
-                {CURRENCIES.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setCurrency(value)}
-                    className={lib.cn(
-                      'flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
-                      currency === value
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {value}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
               <components.Label>Billing interval</components.Label>
               <div className="bg-muted flex rounded-full p-1">
                 {SUBSCRIPTION_INTERVALS.map((value) => (
@@ -131,7 +98,8 @@ export function BillingSettings() {
                         : 'text-muted-foreground',
                     )}
                   >
-                    {INTERVAL_LABELS[value]} - {formatPrice(PRICES[currency][value], currency)}
+                    {INTERVAL_LABELS[value]} -{' '}
+                    {formatPrice(pricing.data.prices[value], pricing.data.currency)}
                   </button>
                 ))}
               </div>
@@ -140,7 +108,7 @@ export function BillingSettings() {
             <components.Button
               type="button"
               disabled={subscribe.isPending}
-              onClick={() => subscribe.mutate({ interval: billingInterval, currency })}
+              onClick={() => subscribe.mutate({ interval: billingInterval })}
             >
               {subscribe.isPending ? 'Starting checkout…' : 'Subscribe'}
             </components.Button>

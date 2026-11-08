@@ -5,8 +5,6 @@ export const SUBSCRIPTION_INTERVALS = ['MONTHLY', 'YEARLY'] as const;
 
 export const CURRENCIES = ['INR', 'USD'] as const;
 
-export const INR_TIMEZONE = 'Asia/Kolkata';
-
 export const PRICES = {
   INR: { MONTHLY: 19900, YEARLY: 179900 },
   USD: { MONTHLY: 500, YEARLY: 4800 },

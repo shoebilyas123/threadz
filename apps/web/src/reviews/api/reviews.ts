@@ -29,6 +29,19 @@ export function createLocalReview(
   return api.apiJson<CreateReviewResult>('/reviews/local', 'POST', input);
 }
 
+export function deleteReview(reviewId: string): Promise<void> {
+  return api.apiRequest<void>(`/reviews/${reviewId}`, { method: 'DELETE' });
+}
+
+/** Persists a review's current anchor, for keeping it in step with edits to its scanned block. */
+export function updateReviewAnchor(
+  reviewId: string,
+  anchorFrom: number,
+  anchorTo: number,
+): Promise<void> {
+  return api.apiJson<void>(`/reviews/${reviewId}`, 'PATCH', { anchorFrom, anchorTo });
+}
+
 export interface UsageSummary {
   plan: 'FREE' | 'PAID';
   unitsUsed: number;

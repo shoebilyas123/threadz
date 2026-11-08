@@ -3,7 +3,6 @@ import type { Currency, SubscriptionInterval } from '@brainstormer/shared';
 
 export interface CreateSubscriptionInput {
   interval: SubscriptionInterval;
-  currency: Currency;
 }
 
 export interface CreateSubscriptionResult {
@@ -51,4 +50,15 @@ export const billingHistoryKey = ['billing', 'history'] as const;
 
 export function fetchBillingHistory(): Promise<SubscriptionHistoryEntry[]> {
   return api.apiRequest<SubscriptionHistoryEntry[]>('/billing/history');
+}
+
+export interface PricingSummary {
+  currency: Currency;
+  prices: Record<SubscriptionInterval, number>;
+}
+
+export const pricingKey = ['billing', 'pricing'] as const;
+
+export function fetchPricing(): Promise<PricingSummary> {
+  return api.apiRequest<PricingSummary>('/billing/pricing');
 }

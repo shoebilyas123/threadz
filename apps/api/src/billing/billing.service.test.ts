@@ -156,6 +156,39 @@ describe('BillingService.createSubscription', () => {
       service.createSubscription(USER, { interval: 'MONTHLY', currency: 'INR' }),
     ).rejects.toThrow(BillingNotConfiguredException);
   });
+
+  it('maps USD to its own plan id', async () => {
+    prisma.subscription.findFirst.mockResolvedValue(null);
+    vi.mocked(createRazorpaySubscription).mockResolvedValue({
+      id: 'sub_456',
+      status: 'created',
+      current_start: null,
+      current_end: null,
+    });
+
+    const service = await buildService();
+    await service.createSubscription(USER, { interval: 'MONTHLY', currency: 'USD' });
+
+    expect(createRazorpaySubscription).toHaveBeenCalledWith(
+      { keyId: 'rzp_test_key', keySecret: 'rzp_test_secret' },
+      { planId: 'plan_usd_monthly', totalCount: 120 },
+    );
+  });
+});
+
+describe('BillingService.getPricing', () => {
+  it('returns the monthly/yearly prices for the given currency', async () => {
+    const service = await buildService();
+
+    expect(service.getPricing('INR')).toEqual({
+      currency: 'INR',
+      prices: { MONTHLY: 19900, YEARLY: 179900 },
+    });
+    expect(service.getPricing('USD')).toEqual({
+      currency: 'USD',
+      prices: { MONTHLY: 500, YEARLY: 4800 },
+    });
+  });
 });
 
 describe('BillingService.cancelSubscription', () => {

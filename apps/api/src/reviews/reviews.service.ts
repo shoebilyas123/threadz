@@ -12,7 +12,11 @@ import { ByoLlmService, type DecryptedByoConfig } from '../byo-llm/byo-llm.servi
 import { LlmService, type LlmCallResult } from '../llm/llm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsageService } from '../usage/usage.service.js';
-import type { CreateLocalReviewDto, CreateReviewDto } from './reviews.dto.js';
+import type {
+  CreateLocalReviewDto,
+  CreateReviewDto,
+  UpdateReviewAnchorDto,
+} from './reviews.dto.js';
 
 export interface ReviewRow {
   id: string;
@@ -300,5 +304,32 @@ export class ReviewsService {
     });
 
     return { review: saved, summary: dto.output.summary };
+  }
+
+  /**
+   * Deletes a review the user owns.
+   * @param userId The owner.
+   * @param reviewId The review to delete.
+   * @throws NotFoundException when it doesn't exist or isn't owned by this user.
+   */
+  async delete(userId: string, reviewId: string): Promise<void> {
+    const result = await this.prisma.review.deleteMany({ where: { id: reviewId, userId } });
+    if (result.count === 0) throw new NotFoundException('Not found');
+  }
+
+  /**
+   * Re-anchors a review the user owns - for keeping a comment's saved position in step with
+   * edits to its scanned block, so a later reload doesn't seed a stale, out-of-range anchor.
+   * @param userId The owner.
+   * @param reviewId The review to re-anchor.
+   * @param dto The block's current position.
+   * @throws NotFoundException when it doesn't exist or isn't owned by this user.
+   */
+  async updateAnchor(userId: string, reviewId: string, dto: UpdateReviewAnchorDto): Promise<void> {
+    const result = await this.prisma.review.updateMany({
+      where: { id: reviewId, userId },
+      data: { anchorFrom: dto.anchorFrom, anchorTo: dto.anchorTo },
+    });
+    if (result.count === 0) throw new NotFoundException('Not found');
   }
 }

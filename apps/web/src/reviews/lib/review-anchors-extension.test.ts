@@ -84,6 +84,15 @@ describe('ReviewAnchorsExtension - pending highlight', () => {
     const pending = getReviewAnchorsState(e)?.pending;
     expect(pending).toEqual({ from: 1, to: 18 });
   });
+
+  it('does not grow when text is typed exactly at the end of the pending range', () => {
+    const e = createEditor('Hello world');
+    setPendingRange(e, { from: 1, to: 12 });
+
+    e.chain().setTextSelection(12).insertContent(' more').run();
+
+    expect(getReviewAnchorsState(e)?.pending).toEqual({ from: 1, to: 12 });
+  });
 });
 
 describe('ReviewAnchorsExtension - empty result', () => {
@@ -186,8 +195,33 @@ describe('ReviewAnchorsExtension - saved anchors', () => {
       .run();
 
     const anchor = getReviewAnchorsState(e)?.anchors[0];
-    expect(anchor?.removed).toBe(true);
-    expect(anchor?.from).toBe(anchor?.to);
+    expect(anchor).toMatchObject({ from: collapsedAt, to: collapsedAt, removed: true });
+  });
+
+  it('does not grow when text is typed exactly at the anchor end, after an Auto scan', () => {
+    // Regression: an Auto scan's anchor.to lands at the cursor-reachable doc end, exactly
+    // where the next keystrokes land - pressing Enter and typing there must not drag the
+    // anchor's end (and the comment card with it) down the page with the cursor.
+    const e = createEditor('Hello world');
+    const end = Selection.atEnd(e.state.doc).to;
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: end });
+
+    e.chain().setTextSelection(end).insertContent('\nA new paragraph.').run();
+
+    const anchor = getReviewAnchorsState(e)?.anchors[0];
+    expect(anchor).toMatchObject({ from: 1, to: end, removed: false });
+    expect(e.state.doc.textBetween(anchor?.from ?? 0, anchor?.to ?? 0)).toBe('Hello world');
+  });
+
+  it('shifts forward, without growing, when text is typed exactly at the anchor start', () => {
+    const e = createEditor('Hello world');
+    addReviewAnchor(e, { reviewId: 'r1', from: 1, to: 6 }); // "Hello"
+
+    e.chain().setTextSelection(1).insertContent('Oh, ').run();
+
+    const anchor = getReviewAnchorsState(e)?.anchors[0];
+    expect(anchor).toMatchObject({ from: 1 + 4, to: 6 + 4, removed: false });
+    expect(e.state.doc.textBetween(anchor?.from ?? 0, anchor?.to ?? 0)).toBe('Hello');
   });
 
   it('tracks multiple independent anchors through the same edit', () => {
@@ -227,5 +261,24 @@ describe('ReviewAnchorsExtension - seeding on load', () => {
       from: 7 + 'Say: '.length,
       to: 12 + 'Say: '.length,
     });
+  });
+
+  it('clamps a stale anchor past the current doc end instead of leaving it out of range', () => {
+    const e = createEditor('Hi'); // doc.content.size is small here
+    const docSize = e.state.doc.content.size;
+
+    seedReviewAnchors(e, [{ reviewId: 'r1', from: 1, to: 999 }]);
+
+    const anchor = getReviewAnchorsState(e)?.anchors[0];
+    expect(anchor?.to).toBe(docSize);
+    expect(() => e.view.coordsAtPos(anchor?.to ?? 0)).not.toThrow();
+  });
+
+  it('marks a seeded anchor removed when its saved range has already collapsed', () => {
+    const e = createEditor('Hello world');
+
+    seedReviewAnchors(e, [{ reviewId: 'r1', from: 4, to: 4 }]);
+
+    expect(getReviewAnchorsState(e)?.anchors[0]).toMatchObject({ removed: true });
   });
 });
