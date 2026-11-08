@@ -1,5 +1,6 @@
 import { FREE_UNITS_PER_CYCLE, PAID_UNITS_PER_CYCLE } from '@brainstormer/shared';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { SubscriptionStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { monthlyWindowSince } from './billing-cycle.js';
 
@@ -8,9 +9,15 @@ export interface UsageSummary {
   unitsUsed: number;
   unitsCap: number;
   cycleEnd: Date;
+  cancelAtPeriodEnd: boolean;
 }
 
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(['ACTIVE', 'AUTHENTICATED']);
+const TERMINAL_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = [
+  SubscriptionStatus.CANCELLED,
+  SubscriptionStatus.COMPLETED,
+  SubscriptionStatus.EXPIRED,
+];
 
 @Injectable()
 export class UsageService {
@@ -21,10 +28,14 @@ export class UsageService {
     start: Date;
     end: Date;
     cap: number;
+    cancelAtPeriodEnd: boolean;
   }> {
     const [user, subscription] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { createdAt: true } }),
-      this.prisma.subscription.findUnique({ where: { userId } }),
+      this.prisma.subscription.findFirst({
+        where: { userId, status: { notIn: TERMINAL_SUBSCRIPTION_STATUSES } },
+        orderBy: { createdAt: 'desc' },
+      }),
     ]);
 
     const isPaid =
@@ -39,11 +50,12 @@ export class UsageService {
         start: subscription.currentPeriodStart,
         end: subscription.currentPeriodEnd,
         cap: PAID_UNITS_PER_CYCLE,
+        cancelAtPeriodEnd: subscription.cancelledAt !== null,
       };
     }
 
     const { start, end } = monthlyWindowSince(user.createdAt, new Date());
-    return { plan: 'FREE', start, end, cap: FREE_UNITS_PER_CYCLE };
+    return { plan: 'FREE', start, end, cap: FREE_UNITS_PER_CYCLE, cancelAtPeriodEnd: false };
   }
 
   private async unitsUsedSince(userId: string, start: Date): Promise<number> {
@@ -95,6 +107,12 @@ export class UsageService {
   async getSummary(userId: string): Promise<UsageSummary> {
     const cycle = await this.currentCycle(userId);
     const unitsUsed = await this.unitsUsedSince(userId, cycle.start);
-    return { plan: cycle.plan, unitsUsed, unitsCap: cycle.cap, cycleEnd: cycle.end };
+    return {
+      plan: cycle.plan,
+      unitsUsed,
+      unitsCap: cycle.cap,
+      cycleEnd: cycle.end,
+      cancelAtPeriodEnd: cycle.cancelAtPeriodEnd,
+    };
   }
 }

@@ -1,10 +1,16 @@
 const CHECKOUT_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
+export interface RazorpayPaymentResponse {
+  razorpay_payment_id: string;
+  razorpay_subscription_id: string;
+  razorpay_signature: string;
+}
+
 interface RazorpayCheckoutOptions {
   key: string;
   subscription_id: string;
   name: string;
-  handler: () => void;
+  handler: (response: RazorpayPaymentResponse) => void;
   modal: { ondismiss: () => void };
 }
 
@@ -32,15 +38,16 @@ function loadCheckoutScript(): Promise<void> {
 }
 
 /**
- * Opens Razorpay's Checkout modal for an already-created subscription. Resolves once the
- * modal is dismissed, whether the payment succeeded or not - the webhook is what actually
- * activates the subscription, so the caller just re-polls usage afterwards.
+ * Opens Razorpay's Checkout modal for an already-created subscription. Resolves with the
+ * payment response once Checkout's `handler` fires, or `null` if the modal is dismissed
+ * without paying. The caller should confirm the payment with the server for instant
+ * feedback - the webhook remains the authoritative fallback either way.
  * @param params The Razorpay key ID to render with, and the subscription to pay for.
  */
 export async function openCheckout(params: {
   keyId: string;
   subscriptionId: string;
-}): Promise<void> {
+}): Promise<RazorpayPaymentResponse | null> {
   await loadCheckoutScript();
   const Razorpay = (window as RazorpayWindow).Razorpay;
   if (!Razorpay) throw new Error('Could not load the payment checkout script');
@@ -50,8 +57,8 @@ export async function openCheckout(params: {
       key: params.keyId,
       subscription_id: params.subscriptionId,
       name: 'Brainstormer',
-      handler: () => resolve(),
-      modal: { ondismiss: () => resolve() },
+      handler: (response) => resolve(response),
+      modal: { ondismiss: () => resolve(null) },
     });
     checkout.open();
   });

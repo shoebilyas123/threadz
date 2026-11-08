@@ -6,7 +6,7 @@ import { UsageService } from './usage.service.js';
 
 const prisma = {
   user: { findUniqueOrThrow: vi.fn<() => unknown>() },
-  subscription: { findUnique: vi.fn<() => unknown>() },
+  subscription: { findFirst: vi.fn<() => unknown>() },
   usageEvent: { aggregate: vi.fn<() => unknown>(), create: vi.fn<() => unknown>() },
 };
 
@@ -23,7 +23,7 @@ async function buildService(): Promise<UsageService> {
 
 beforeEach(() => {
   prisma.user.findUniqueOrThrow.mockReset();
-  prisma.subscription.findUnique.mockReset();
+  prisma.subscription.findFirst.mockReset();
   prisma.usageEvent.aggregate.mockReset();
   prisma.usageEvent.create.mockReset();
 });
@@ -31,7 +31,7 @@ beforeEach(() => {
 describe('UsageService.ensureQuota (free tier)', () => {
   it('allows a call when under the free cap', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2026-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue(null);
+    prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.usageEvent.aggregate.mockResolvedValue({ _sum: { units: 29 } });
 
     const service = await buildService();
@@ -40,7 +40,7 @@ describe('UsageService.ensureQuota (free tier)', () => {
 
   it('rejects with 402 once the free cap (30) is reached', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2026-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue(null);
+    prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.usageEvent.aggregate.mockResolvedValue({ _sum: { units: 30 } });
 
     const service = await buildService();
@@ -52,7 +52,7 @@ describe('UsageService.ensureQuota (free tier)', () => {
 
   it('treats a missing usage sum as zero used', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2026-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue(null);
+    prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.usageEvent.aggregate.mockResolvedValue({ _sum: { units: null } });
 
     const service = await buildService();
@@ -63,8 +63,9 @@ describe('UsageService.ensureQuota (free tier)', () => {
 describe('UsageService.ensureQuota (paid tier)', () => {
   it('uses the subscription period and the paid cap (3000) instead of the free one', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2020-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue({
+    prisma.subscription.findFirst.mockResolvedValue({
       status: 'ACTIVE',
+      cancelledAt: null,
       currentPeriodStart: new Date('2026-11-01'),
       currentPeriodEnd: new Date('2026-12-01'),
     });
@@ -82,8 +83,9 @@ describe('UsageService.ensureQuota (paid tier)', () => {
 
   it('rejects once the paid cap is reached', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2020-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue({
+    prisma.subscription.findFirst.mockResolvedValue({
       status: 'ACTIVE',
+      cancelledAt: null,
       currentPeriodStart: new Date('2026-11-01'),
       currentPeriodEnd: new Date('2026-12-01'),
     });
@@ -95,8 +97,9 @@ describe('UsageService.ensureQuota (paid tier)', () => {
 
   it('falls back to the free cycle when the subscription has no period dates yet', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2026-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue({
+    prisma.subscription.findFirst.mockResolvedValue({
       status: 'CREATED',
+      cancelledAt: null,
       currentPeriodStart: null,
       currentPeriodEnd: null,
     });
@@ -135,7 +138,7 @@ describe('UsageService.record', () => {
 describe('UsageService.getSummary', () => {
   it('reports the free plan, usage and cycle end', async () => {
     prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2026-01-01') });
-    prisma.subscription.findUnique.mockResolvedValue(null);
+    prisma.subscription.findFirst.mockResolvedValue(null);
     prisma.usageEvent.aggregate.mockResolvedValue({ _sum: { units: 5 } });
 
     const service = await buildService();
@@ -144,5 +147,23 @@ describe('UsageService.getSummary', () => {
     expect(summary.plan).toBe('FREE');
     expect(summary.unitsUsed).toBe(5);
     expect(summary.unitsCap).toBe(30);
+    expect(summary.cancelAtPeriodEnd).toBe(false);
+  });
+
+  it('reports cancelAtPeriodEnd true when the current subscription has been cancelled', async () => {
+    prisma.user.findUniqueOrThrow.mockResolvedValue({ createdAt: new Date('2020-01-01') });
+    prisma.subscription.findFirst.mockResolvedValue({
+      status: 'ACTIVE',
+      cancelledAt: new Date('2026-11-05'),
+      currentPeriodStart: new Date('2026-11-01'),
+      currentPeriodEnd: new Date('2026-12-01'),
+    });
+    prisma.usageEvent.aggregate.mockResolvedValue({ _sum: { units: 5 } });
+
+    const service = await buildService();
+    const summary = await service.getSummary(USER);
+
+    expect(summary.plan).toBe('PAID');
+    expect(summary.cancelAtPeriodEnd).toBe(true);
   });
 });
