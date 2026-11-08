@@ -42,7 +42,7 @@ Without your own secrets the API runs on shared placeholders. That is fine local
 API refuses to start on a placeholder when `NODE_ENV=production`.
 
 - Web: http://localhost:5173
-- API: http://localhost:5173/api/health (proxied) or http://localhost:3000/api/health
+- API: http://localhost:5173/api/health (proxied) or http://localhost:3001/api/health
 
 ## Checks
 
