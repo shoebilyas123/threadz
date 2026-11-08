@@ -7,6 +7,7 @@ import { useReviewSettings } from '../../hooks/use-review-settings';
 import { useReviews } from '../../hooks/use-reviews';
 import { seedReviewAnchors, setReviewCheckpoint } from '../../lib/review-anchors-extension';
 import { CommentCard } from '../molecules/comment-card';
+import { AllGoodBadge } from './all-good-badge';
 import { CommentGutters } from './comment-gutters';
 import { ScanningBadge } from './scanning-badge';
 import { SelectionReviewMenu } from './selection-review-menu';
@@ -68,6 +69,7 @@ export function NoteReviews({
         summaryRef={summaryRef}
       />
       <ScanningBadge editor={editor} />
+      <AllGoodBadge editor={editor} />
       {tier === 'desktop' ? (
         <CommentGutters editor={editor} reviews={reviews} containerRef={containerRef} />
       ) : (

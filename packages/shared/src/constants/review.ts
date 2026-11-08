@@ -1,10 +1,9 @@
-export const REVIEW_TYPES = ['FACT_CHECK', 'MISLEADING', 'WRONG_ASSUMPTION', 'SUGGESTION'] as const;
+export const REVIEW_TYPES = ['FACT_CHECK', 'MISLEADING', 'WRONG_ASSUMPTION'] as const;
 
 export const REVIEW_TYPE_LABELS = {
   FACT_CHECK: 'Fact check',
   MISLEADING: 'Misleading statements',
   WRONG_ASSUMPTION: 'Wrong assumptions',
-  SUGGESTION: 'Suggestions',
 } as const;
 
 export const REVIEW_MODES = ['AUTO', 'MANUAL'] as const;

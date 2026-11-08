@@ -35,9 +35,9 @@
 
   --review-analyzing: rgb(167 139 250 / 0.15);
   --review-selection: rgb(167 139 250 / 0.25);
-  --review-leader: rgb(167 139 250 / 0.35);
+  --review-leader: #ffffff;
 
-  --radius: 0.75rem;
+  --radius: 0.5rem;
 
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.65);
   --elevation-floating: 0 12px 32px -10px rgb(0 0 0 / 0.7);
@@ -186,6 +186,16 @@
   /* Entrance animation for a newly rendered comment card: opens top to bottom while fading in. */
   .review-comment-reveal {
     animation: review-comment-reveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  /* Keeps an element scrollable without a visible scrollbar, in every browser. */
+  .scrollbar-hide {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 }
 

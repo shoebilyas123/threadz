@@ -12,7 +12,14 @@ import { Sparkles } from 'lucide-react';
 import { type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useManualReview } from '../../hooks/use-manual-review';
-import { addReviewAnchor, setPendingRange } from '../../lib/review-anchors-extension';
+import {
+  addReviewAnchor,
+  setEmptyResult,
+  setPendingRange,
+} from '../../lib/review-anchors-extension';
+
+// How long the "All good here!" badge stays up before fading out on its own.
+const EMPTY_RESULT_DURATION_MS = 4000;
 
 interface Props {
   editor: Editor;
@@ -87,7 +94,12 @@ export function SelectionReviewMenu({ editor, noteId, settings, summaryRef }: Pr
           });
 
       summaryRef.current = result.summary;
-      if (result.review) addReviewAnchor(editor, { reviewId: result.review.id, from, to });
+      if (result.review) {
+        addReviewAnchor(editor, { reviewId: result.review.id, from, to });
+      } else {
+        setEmptyResult(editor, { to });
+        window.setTimeout(() => setEmptyResult(editor, null), EMPTY_RESULT_DURATION_MS);
+      }
     } catch (error) {
       if (local) toast.error(error instanceof Error ? error.message : 'Local review failed');
     } finally {

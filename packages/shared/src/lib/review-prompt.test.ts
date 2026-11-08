@@ -22,11 +22,11 @@ describe('buildReviewUserMessage', () => {
     const message = buildReviewUserMessage({
       noteSummary: 'Earlier the note discussed X.',
       text: 'New paragraph about Y.',
-      types: ['FACT_CHECK', 'SUGGESTION'],
+      types: ['FACT_CHECK', 'WRONG_ASSUMPTION'],
     });
 
     expect(message).toContain('Earlier the note discussed X.');
-    expect(message).toContain('FACT_CHECK, SUGGESTION');
+    expect(message).toContain('FACT_CHECK, WRONG_ASSUMPTION');
     expect(message).toContain('New paragraph about Y.');
   });
 

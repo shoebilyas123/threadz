@@ -15,15 +15,21 @@ export interface PendingRange {
   to: number;
 }
 
+export interface EmptyResult {
+  to: number;
+}
+
 export interface ReviewAnchorsState {
   checkpoint: number;
   pending: PendingRange | null;
+  emptyResult: EmptyResult | null;
   anchors: ReviewAnchor[];
 }
 
 type Action =
   | { type: 'setCheckpoint'; pos: number }
   | { type: 'setPending'; range: PendingRange | null }
+  | { type: 'setEmptyResult'; result: EmptyResult | null }
   | { type: 'addAnchor'; anchor: { reviewId: string; from: number; to: number } }
   | { type: 'seedAnchors'; anchors: { reviewId: string; from: number; to: number }[] };
 
@@ -35,6 +41,8 @@ function applyAction(state: ReviewAnchorsState, action: Action): ReviewAnchorsSt
       return { ...state, checkpoint: action.pos };
     case 'setPending':
       return { ...state, pending: action.range };
+    case 'setEmptyResult':
+      return { ...state, emptyResult: action.result };
     case 'addAnchor':
       return { ...state, anchors: [...state.anchors, { ...action.anchor, removed: false }] };
     case 'seedAnchors':
@@ -52,10 +60,15 @@ function remap(
   state: ReviewAnchorsState,
   tr: { mapping: { map: (pos: number, assoc?: -1 | 1) => number } },
 ): ReviewAnchorsState {
-  const checkpoint = tr.mapping.map(state.checkpoint);
+  // assoc: -1 pins the checkpoint to the left of an insertion made exactly at its position -
+  // which is always true right after a scan, since it's set to the doc's end and the next
+  // keystrokes land there. Without it (the default assoc: 1), the checkpoint would silently
+  // drift forward with every later keystroke and never again see new text to scan.
+  const checkpoint = tr.mapping.map(state.checkpoint, -1);
   const pending = state.pending
     ? { from: tr.mapping.map(state.pending.from, -1), to: tr.mapping.map(state.pending.to, 1) }
     : null;
+  const emptyResult = state.emptyResult ? { to: tr.mapping.map(state.emptyResult.to, 1) } : null;
 
   const anchors = state.anchors.map((anchor) => {
     if (anchor.removed) {
@@ -67,7 +80,7 @@ function remap(
     return { ...anchor, from, to, removed: to <= from };
   });
 
-  return { checkpoint, pending, anchors };
+  return { checkpoint, pending, emptyResult, anchors };
 }
 
 export const ReviewAnchorsExtension = Extension.create({
@@ -78,7 +91,12 @@ export const ReviewAnchorsExtension = Extension.create({
       new Plugin<ReviewAnchorsState>({
         key: reviewAnchorsPluginKey,
         state: {
-          init: (): ReviewAnchorsState => ({ checkpoint: 0, pending: null, anchors: [] }),
+          init: (): ReviewAnchorsState => ({
+            checkpoint: 0,
+            pending: null,
+            emptyResult: null,
+            anchors: [],
+          }),
           apply(tr, value) {
             const mapped = tr.docChanged ? remap(value, tr) : value;
             const action = tr.getMeta(reviewAnchorsPluginKey) as Action | undefined;
@@ -110,6 +128,13 @@ export function getReviewAnchorsState(editor: Editor): ReviewAnchorsState | unde
 export function setPendingRange(editor: Editor, range: PendingRange | null): void {
   editor.view.dispatch(
     editor.state.tr.setMeta(reviewAnchorsPluginKey, { type: 'setPending', range }),
+  );
+}
+
+/** Marks where a scan just finished with no findings, driving the "All good here!" badge. */
+export function setEmptyResult(editor: Editor, result: EmptyResult | null): void {
+  editor.view.dispatch(
+    editor.state.tr.setMeta(reviewAnchorsPluginKey, { type: 'setEmptyResult', result }),
   );
 }
 

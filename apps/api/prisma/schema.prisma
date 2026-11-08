@@ -12,7 +12,6 @@ enum ReviewType {
   FACT_CHECK
   MISLEADING
   WRONG_ASSUMPTION
-  SUGGESTION
 }
 
 enum ReviewMode {
@@ -68,7 +67,7 @@ model User {
 
   reviewMode        ReviewMode   @default(AUTO)
   reviewIntervalSec Int          @default(30)
-  reviewTypes       ReviewType[] @default([FACT_CHECK, MISLEADING, WRONG_ASSUMPTION, SUGGESTION])
+  reviewTypes       ReviewType[] @default([FACT_CHECK, MISLEADING, WRONG_ASSUMPTION])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

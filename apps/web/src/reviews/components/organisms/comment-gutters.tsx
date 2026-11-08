@@ -45,16 +45,22 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
   const containerLeft = containerRect?.left ?? 0;
   const containerWidth = containerRect?.width ?? 0;
 
-  const items = reviews.flatMap((review) => {
-    const anchor = anchorsById.get(review.id);
-    if (!anchor) return [];
-    const anchorY = editor.view.coordsAtPos(anchor.from).top - containerTop;
-    // The leader line starts at the end of the scanned text, per the UI reference - distinct
-    // from `anchorY` above, which aligns the card with the block's start.
-    const leaderEnd = editor.view.coordsAtPos(anchor.to);
-    const leaderFrom = { x: leaderEnd.left - containerLeft, y: leaderEnd.top - containerTop };
-    return [{ review, anchor, anchorY, leaderFrom }];
-  });
+  const items = reviews
+    .flatMap((review) => {
+      const anchor = anchorsById.get(review.id);
+      if (!anchor) return [];
+      // Both the card's vertical position and the leader line start at the end of the scanned
+      // text (per the UI reference) - using the same point here is what keeps the card and the
+      // start of its own line together; a scanned block can span several paragraphs, so anchoring
+      // the card to `anchor.from` instead (the block's start) could leave it far from the line.
+      const leaderEnd = editor.view.coordsAtPos(anchor.to);
+      const leaderFrom = { x: leaderEnd.left - containerLeft, y: leaderEnd.top - containerTop };
+      return [{ review, anchor, anchorY: leaderFrom.y, leaderFrom }];
+    })
+    // Reviews come back from the API in creation order, which can differ from document order
+    // (e.g. a later Manual review targeting earlier text) - layoutComments' stacking assumes
+    // top-to-bottom input, so sorting here is what keeps cards near their actual anchors.
+    .toSorted((a, b) => a.anchor.from - b.anchor.from);
 
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
@@ -96,14 +102,19 @@ export function CommentGutters({ editor, reviews, containerRef }: Props) {
   const lines = items.flatMap(({ review, leaderFrom }) => {
     const placement = placements.get(review.id);
     if (!placement) return [];
-    const cardEdgeX = placement.side === 'right' ? containerWidth + GUTTER_GAP_PX : -GUTTER_GAP_PX;
+    const isRight = placement.side === 'right';
+    const cardEdgeX = isRight ? containerWidth + GUTTER_GAP_PX : -GUTTER_GAP_PX;
+    const dotY = placement.top + CARD_CONNECT_OFFSET_PX;
     const path = buildLeaderPath({
       fromX: leaderFrom.x,
       fromY: leaderFrom.y,
+      // The straight segment runs to the article's own edge - the gutter (and its curve) starts
+      // beyond that, never inside the text column.
+      bendX: isRight ? containerWidth : 0,
       toX: cardEdgeX,
-      toY: placement.top + CARD_CONNECT_OFFSET_PX,
+      toY: dotY,
     });
-    return [{ id: review.id, path }];
+    return [{ id: review.id, path, dotX: cardEdgeX, dotY }];
   });
 
   return (

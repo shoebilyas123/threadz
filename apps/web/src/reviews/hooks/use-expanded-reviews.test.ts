@@ -12,7 +12,7 @@ function review(id: string): ReviewRecord {
     anchorTo: 10,
     reviewedText: 'text',
     question: null,
-    output: { factCheck: [], misleading: [], wrongAssumptions: [], suggestions: [], summary: '' },
+    output: { factCheck: [], misleading: [], wrongAssumptions: [], summary: '' },
     createdAt: new Date().toISOString(),
   };
 }

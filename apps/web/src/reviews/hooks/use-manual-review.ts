@@ -32,10 +32,9 @@ export function useManualReview(noteId: string) {
 
   return useMutation<CreateReviewResult, Error, ManualReviewInput>({
     mutationFn: (input) => ('output' in input ? createLocalReview(input) : createReview(input)),
-    onSuccess: (result, input) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: reviewsKey(noteId) });
       void queryClient.invalidateQueries({ queryKey: usageKey });
-      if (input.kind !== 'ASK' && !result.review) toast.info('No issues found');
     },
     onError: (error) => {
       if (error instanceof api.ApiError && error.status === 402) {
