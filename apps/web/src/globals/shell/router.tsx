@@ -1,9 +1,10 @@
 import { lazy } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { type RouteObject, createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from './app-layout';
 import { NotFound } from './not-found';
-import { RequireAuth, RequireGuest, RootRedirect } from './route-guards';
+import { RequireAuth, RequireGuest } from './route-guards';
 
+const LandingPage = lazy(() => import('@/landing/pages/landing'));
 const LoginPage = lazy(() => import('@/auth/pages/login'));
 const VerifyOtpPage = lazy(() => import('@/auth/pages/verify-otp'));
 const AccountSetupPage = lazy(() => import('@/auth/pages/account-setup'));
@@ -14,8 +15,8 @@ const WorkspaceHomePage = lazy(() => import('@/workspace/pages/home'));
 const WorkspaceFolderPage = lazy(() => import('@/workspace/pages/folder'));
 const NotePage = lazy(() => import('@/notes/pages/note'));
 
-export const router = createBrowserRouter([
-  { path: '/', element: <RootRedirect /> },
+/** Every route behind sign-in. Only mounted in dev — production serves the coming-soon page at `/` and nothing else. */
+const appRoutes: RouteObject[] = [
   {
     element: <RequireGuest />,
     children: [
@@ -40,5 +41,13 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <NotFound /> },
+];
+
+export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
+  ...(import.meta.env.DEV ? appRoutes : []),
+  {
+    path: '*',
+    element: import.meta.env.DEV ? <NotFound /> : <Navigate to="/" replace />,
+  },
 ]);
