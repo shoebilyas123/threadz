@@ -18,6 +18,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { UsageModule } from './usage/usage.module.js';
 import { UsersModule } from './users/users.module.js';
+import { WaitlistModule } from './waitlist/waitlist.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 
 @Module({
@@ -41,6 +42,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     ByoLlmModule,
     BillingModule,
     ReviewsModule,
+    WaitlistModule,
     HealthModule,
   ],
   providers: [

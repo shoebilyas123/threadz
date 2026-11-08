@@ -101,6 +101,12 @@ model OtpCode {
   @@index([email, createdAt])
 }
 
+model WaitlistSignup {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
 model RefreshToken {
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @db.Uuid
