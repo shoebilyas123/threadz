@@ -60,5 +60,5 @@ export {
   TooltipProvider,
   TooltipTrigger,
 } from './molecules/index';
-export { AvatarPicker, UserMenu } from './organisms/index';
+export { AvatarPicker, ThemeToggle, UserMenu } from './organisms/index';
 export type { ButtonProps } from './molecules/button';

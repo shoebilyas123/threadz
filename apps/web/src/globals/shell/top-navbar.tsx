@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { useActiveEditor } from '../hooks/use-active-editor';
 import { BetaRibbon } from '../components/molecules/beta-ribbon';
 import { Button } from '../components/molecules/button';
+import { ThemeToggle } from '../components/organisms/theme-toggle';
 import { UserMenu } from '../components/organisms/user-menu';
 
 /** Top shell navbar: workspace icon, the always-on review-control pill, and the account menu. */
@@ -52,7 +53,10 @@ export function TopNavbar() {
         <BetaRibbon />
       </div>
 
-      <UserMenu />
+      <div className="flex items-center gap-1">
+        <ThemeToggle />
+        <UserMenu />
+      </div>
     </header>
   );
 }
