@@ -42,6 +42,7 @@ export {
   DropdownMenuTrigger,
   Input,
   Label,
+  Logo,
   Separator,
   Sheet,
   SheetContent,

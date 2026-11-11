@@ -1,4 +1,5 @@
-import { LayoutGrid, Sparkles } from 'lucide-react';
+import { components } from '@/globals';
+import { Sparkles } from 'lucide-react';
 
 interface MockNavbarProps {
   modeLabel?: string;
@@ -10,8 +11,8 @@ interface MockNavbarProps {
 export function MockNavbar({ modeLabel = 'Auto', wordCount, unitsLeft }: MockNavbarProps) {
   return (
     <header className="border-border flex h-14 shrink-0 items-center justify-between gap-4 border-b px-4">
-      <span className="text-muted-foreground flex size-9 items-center justify-center rounded-full">
-        <LayoutGrid className="size-4" />
+      <span className="flex size-9 items-center justify-center rounded-full">
+        <components.Logo className="size-9" />
       </span>
 
       <div className="bg-card border-border shadow-floating flex items-center gap-1 rounded-full border px-2 py-1">

@@ -25,7 +25,7 @@ export class MailService {
       return;
     }
 
-    const { subject, html, text } = otpEmail(code);
+    const { subject, html, text } = otpEmail(code, this.env.WEB_ORIGIN);
     const { error } = await this.resend.emails.send({
       from: this.env.RESEND_FROM,
       to,
@@ -52,7 +52,7 @@ export class MailService {
       return;
     }
 
-    const { subject, html, text } = waitlistEmail();
+    const { subject, html, text } = waitlistEmail(this.env.WEB_ORIGIN);
     try {
       const { error } = await this.resend.emails.send({
         from: this.env.RESEND_FROM,

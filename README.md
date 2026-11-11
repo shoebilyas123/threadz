@@ -95,36 +95,43 @@ placement, hook location, export rules, file size, import cycles and module boun
 checkers are proven against planted violations in `apps/web/scripts/__fixtures__/` by tests that
 run in CI.
 
-## Production deployment (home server + Cloudflare Tunnel)
+## Production deployment (Azure VM)
 
-Everything runs through `docker-compose.prod.yml`: the API, a Caddy container (serves the web
-build and reverse-proxies `/api/*` to the API, same origin), and `cloudflared`. Only Caddy's
-port is published, and only to `127.0.0.1`, so the server is not directly reachable from the
-internet — the tunnel is the sole public ingress.
+Everything runs through `docker-compose.prod.yml`: the API and a Caddy container (serves the
+web build, reverse-proxies `/api/*` to the API same-origin, and terminates TLS itself via
+Let's Encrypt). Caddy publishes 80/443 directly — the VM's own public IP is the ingress, no
+tunnel in front of it.
 
 The database and file storage are **not** containers here — prod talks to a real
 **Azure Database for PostgreSQL Flexible Server** and a real **Azure Storage Account**
-(`DATABASE_URL` / `AZURE_STORAGE_CONNECTION_STRING` in `.env.production`), with the home
-server's outbound public IP allow-listed in both resources' firewall rules. (Dev still uses
-the local Postgres and Azurite containers from `docker-compose.yml` — nothing there changes.)
+(`DATABASE_URL` / `AZURE_STORAGE_CONNECTION_STRING` in `.env.production`), with the VM's
+static public IP allow-listed in the Postgres server's firewall rules. (Dev still uses the
+local Postgres and Azurite containers from `docker-compose.yml` — nothing there changes.)
 
-**One-time setup, on the home server:**
+Provisioning the VM, Postgres server and Storage Account themselves (region, SKU, firewall
+rules, DNS) is an Azure-portal/CLI process outside this repo — see the deployment doc for the
+full walkthrough.
+
+**One-time setup, on the VM:**
 
 ```sh
-cloudflared tunnel login
-cloudflared tunnel create threadz-prod
-# In the Cloudflare Zero Trust dashboard: Networks → Tunnels → threadz-prod →
-# add a Public Hostname route for your domain → service http://caddy:80
-cloudflared tunnel token threadz-prod   # copy this into CLOUDFLARE_TUNNEL_TOKEN below
+curl -fsSL https://get.docker.com | sh   # Docker + compose plugin
+# add a swapfile — small VMs can OOM building the web app otherwise
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+git clone <this-repo-url> && cd brainstormer
 ```
 
 ```sh
 cp .env.production.example .env.production
-# fill in WEB_ORIGIN, CLOUDFLARE_TUNNEL_TOKEN, DATABASE_URL, AZURE_STORAGE_CONNECTION_STRING,
+# fill in WEB_ORIGIN, PUBLIC_DOMAIN, DATABASE_URL, AZURE_STORAGE_CONNECTION_STRING,
 # and the three secrets:
 printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\n' \
   "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" "$(openssl rand -base64 32)"
 ```
+
+Make sure the domain's DNS A record points at the VM's static public IP before the first
+deploy — Caddy's certificate request needs it to resolve.
 
 **Start/update:**
 

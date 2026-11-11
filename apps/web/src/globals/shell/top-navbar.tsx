@@ -1,11 +1,11 @@
 import { Hooks as billingHooks } from '@/billing';
 import { components as notesComponents } from '@/notes';
 import { Hooks as reviewHooks, components as reviewComponents } from '@/reviews';
-import { LayoutGrid } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useActiveEditor } from '../hooks/use-active-editor';
 import { BetaRibbon } from '../components/molecules/beta-ribbon';
 import { Button } from '../components/molecules/button';
+import { Logo } from '../components/molecules/logo';
 import { ThemeToggle } from '../components/organisms/theme-toggle';
 import { UserMenu } from '../components/organisms/user-menu';
 
@@ -26,7 +26,7 @@ export function TopNavbar() {
         aria-label="Workspace home"
         onClick={() => void navigate('/app')}
       >
-        <LayoutGrid className="size-4" />
+        <Logo className="size-9" />
       </Button>
 
       <div className="flex items-center gap-3">
