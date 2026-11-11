@@ -1,4 +1,5 @@
 import { APP_NAME } from '@brainstormer/shared';
+import { components } from '@/globals';
 import { motion, useReducedMotion } from 'motion/react';
 import { HERO_HEADLINE, HERO_SCROLL_HINT, HERO_SUBHEAD } from '../../constants/copy';
 
@@ -30,8 +31,9 @@ export function Hero() {
         <motion.p
           variants={riseIn}
           transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-          className="text-muted-foreground text-sm font-medium tracking-wide uppercase"
+          className="text-muted-foreground flex items-center gap-2 text-sm font-medium tracking-wide uppercase"
         >
+          <components.Logo className="size-9" />
           {APP_NAME}
         </motion.p>
         <motion.h1

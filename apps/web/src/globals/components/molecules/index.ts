@@ -42,6 +42,7 @@ export {
 } from './dropdown-menu';
 export { Input } from './input';
 export { Label } from './label';
+export { Logo } from './logo';
 export { Separator } from './separator';
 export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './sheet';
 export { Skeleton } from './skeleton';

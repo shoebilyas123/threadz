@@ -45,23 +45,22 @@ services:
         VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     image: brainstormer-caddy-prod
     restart: unless-stopped
+    environment:
+      DOMAIN: ${PUBLIC_DOMAIN}
     depends_on:
       - api
     ports:
-      - '127.0.0.1:8080:80'
-    networks:
-      - internal
-
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    restart: unless-stopped
-    command: tunnel run
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
-    depends_on:
-      - caddy
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
     networks:
       - internal
 
 networks:
   internal:
+
+volumes:
+  caddy_data:
+  caddy_config:
