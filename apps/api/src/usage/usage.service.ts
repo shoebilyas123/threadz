@@ -1,4 +1,8 @@
-import { FREE_UNITS_PER_CYCLE, PAID_UNITS_PER_CYCLE } from '@brainstormer/shared';
+import {
+  FREE_UNITS_PER_CYCLE,
+  PAID_UNITS_PER_CYCLE,
+  UNIT_OVERAGE_BUFFER,
+} from '@brainstormer/shared';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -9,6 +13,7 @@ export interface UsageSummary {
   unitsUsed: number;
   unitsCap: number;
   cycleEnd: Date;
+  periodEnd: Date;
   cancelAtPeriodEnd: boolean;
 }
 
@@ -27,6 +32,7 @@ export class UsageService {
     plan: 'FREE' | 'PAID';
     start: Date;
     end: Date;
+    periodEnd: Date;
     cap: number;
     cancelAtPeriodEnd: boolean;
   }> {
@@ -45,17 +51,30 @@ export class UsageService {
       subscription.currentPeriodEnd !== null;
 
     if (isPaid && subscription?.currentPeriodStart && subscription.currentPeriodEnd) {
+      const { start, end } =
+        subscription.interval === 'YEARLY'
+          ? monthlyWindowSince(subscription.currentPeriodStart, new Date())
+          : { start: subscription.currentPeriodStart, end: subscription.currentPeriodEnd };
+
       return {
         plan: 'PAID',
-        start: subscription.currentPeriodStart,
-        end: subscription.currentPeriodEnd,
+        start,
+        end,
+        periodEnd: subscription.currentPeriodEnd,
         cap: PAID_UNITS_PER_CYCLE,
         cancelAtPeriodEnd: subscription.cancelledAt !== null,
       };
     }
 
     const { start, end } = monthlyWindowSince(user.createdAt, new Date());
-    return { plan: 'FREE', start, end, cap: FREE_UNITS_PER_CYCLE, cancelAtPeriodEnd: false };
+    return {
+      plan: 'FREE',
+      start,
+      end,
+      periodEnd: end,
+      cap: FREE_UNITS_PER_CYCLE,
+      cancelAtPeriodEnd: false,
+    };
   }
 
   private async unitsUsedSince(userId: string, start: Date): Promise<number> {
@@ -67,15 +86,17 @@ export class UsageService {
   }
 
   /**
-   * Checks whether the user has quota left in their current cycle.
+   * Checks whether a call fits the user's current cycle. With no units left nothing runs; with
+   * some left, a call may overshoot the cap by up to the grace buffer.
    * @param userId The user about to consume units.
-   * @throws HttpException 402 when the cycle's cap has already been reached.
+   * @param units What the call will cost.
+   * @throws HttpException 402 when no units are left, or the call would pass the cap plus the buffer.
    */
-  async ensureQuota(userId: string): Promise<void> {
+  async ensureQuota(userId: string, units: number): Promise<void> {
     const cycle = await this.currentCycle(userId);
     const used = await this.unitsUsedSince(userId, cycle.start);
 
-    if (used >= cycle.cap) {
+    if (used >= cycle.cap || used + units > cycle.cap + UNIT_OVERAGE_BUFFER) {
       throw new HttpException(
         'You have used all of your reviews for this billing period',
         HttpStatus.PAYMENT_REQUIRED,
@@ -84,8 +105,8 @@ export class UsageService {
   }
 
   /**
-   * Records a completed review's cost. Units are always charged in full, even if that pushes
-   * the user over their cap - the next call is what gets rejected, matching "allow, clamp to 0".
+   * Records a completed review's cost. Units are always charged in full, including any that
+   * land in the grace buffer past the cap.
    * @param params The user, the review it belongs to, and the usage to record.
    */
   async record(params: {
@@ -100,7 +121,8 @@ export class UsageService {
   }
 
   /**
-   * Summarizes the user's current cycle for display (plan, usage, cap, when it resets).
+   * Summarizes the user's current cycle for display (plan, usage, cap, when units reset, and when
+   * the plan period ends - which differs from the reset only for yearly subscriptions).
    * @param userId The user to summarize.
    * @returns The usage summary.
    */
@@ -112,6 +134,7 @@ export class UsageService {
       unitsUsed,
       unitsCap: cycle.cap,
       cycleEnd: cycle.end,
+      periodEnd: cycle.periodEnd,
       cancelAtPeriodEnd: cycle.cancelAtPeriodEnd,
     };
   }

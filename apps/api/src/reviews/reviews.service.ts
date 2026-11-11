@@ -1,12 +1,15 @@
 import {
   type AskOutput,
   type ReviewOutput,
-  MANUAL_REVIEW_WORD_LIMIT,
+  REVIEW_CONTEXT_MAX_WORDS,
+  REVIEW_DEDUP_MAX_FINDINGS,
+  assembleReviewContext,
+  collectPriorFindings,
   countWords,
   isEmptyReviewOutput,
   reviewUnits,
 } from '@brainstormer/shared';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
 import { ByoLlmService, type DecryptedByoConfig } from '../byo-llm/byo-llm.service.js';
 import { LlmService, type LlmCallResult } from '../llm/llm.service.js';
@@ -73,6 +76,61 @@ export class ReviewsService {
     return builtInCall();
   }
 
+  /**
+   * Records the text an AUTO review scanned so later reviews can use it as context. Runs even
+   * when the review found nothing, since the checkpoint advances past that text either way.
+   * @param dto The review request; MANUAL and ASK reviews record nothing.
+   * @returns A promise that resolves once the block is saved (immediately for non-AUTO).
+   */
+  private recordScannedBlock(
+    dto: Pick<CreateReviewDto, 'kind' | 'noteId' | 'anchorFrom' | 'anchorTo' | 'text'>,
+  ): Promise<unknown> {
+    if (dto.kind !== 'AUTO') return Promise.resolve();
+    return this.prisma.scannedBlock.create({
+      data: {
+        noteId: dto.noteId,
+        anchorFrom: dto.anchorFrom,
+        anchorTo: dto.anchorTo,
+        text: dto.text,
+      },
+    });
+  }
+
+  /**
+   * Loads what a review should see besides its own text: the note's earlier scanned content and
+   * the findings already reported. Only blocks ending before the request's anchor are used, so a
+   * selection is never judged against a copy of itself.
+   * @param dto The review request.
+   * @returns Earlier note content within the word budget, and earlier findings (none for Ask).
+   */
+  private async loadPromptContext(
+    dto: Pick<CreateReviewDto, 'kind' | 'noteId' | 'anchorFrom'>,
+  ): Promise<{ priorBlocks: string[]; priorFindings: string[] }> {
+    const [blocks, reviews] = await Promise.all([
+      this.prisma.scannedBlock.findMany({
+        where: { noteId: dto.noteId, anchorTo: { lte: dto.anchorFrom } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { text: true },
+      }),
+      dto.kind === 'ASK'
+        ? Promise.resolve([])
+        : this.prisma.review.findMany({
+            where: { noteId: dto.noteId, kind: { not: 'ASK' } },
+            orderBy: { createdAt: 'desc' },
+            take: REVIEW_DEDUP_MAX_FINDINGS,
+            select: { output: true },
+          }),
+    ]);
+
+    return {
+      priorBlocks: assembleReviewContext(blocks, REVIEW_CONTEXT_MAX_WORDS),
+      priorFindings: collectPriorFindings(
+        reviews.toReversed().map((review) => review.output),
+        REVIEW_DEDUP_MAX_FINDINGS,
+      ),
+    };
+  }
+
   private async assertOwnedNote(
     userId: string,
     noteId: string,
@@ -105,39 +163,35 @@ export class ReviewsService {
   /**
    * Runs a review or Ask AI call against a piece of a note's text and saves the result - unless
    * a plain review found nothing worth showing. Uses the user's BYO cloud provider when one is
-   * configured and enabled (no word cap, no metering); otherwise the built-in model (256-word
-   * cap on anything but AUTO, metered against the user's quota).
+   * configured and enabled (no metering); otherwise the built-in model, priced by the text's
+   * length and metered against the user's quota.
    * @param userId The owner of the note.
    * @param dto The anchored text, its kind, and either the review types or the question asked.
    * @returns The saved review (null when a review found nothing) and the updated note summary.
    * @throws NotFoundException when the note does not exist.
-   * @throws BadRequestException when a manual selection exceeds the built-in word cap.
-   * @throws HttpException 402 when the user's review quota for this cycle is exhausted.
+   * @throws HttpException 402 when the call would take the cycle past its cap and grace buffer.
    */
   async create(userId: string, dto: CreateReviewDto): Promise<CreateReviewResult> {
     const note = await this.assertOwnedNote(userId, dto.noteId);
     const byoConfig = await this.byoLlm.getActiveDecrypted(userId);
 
     const words = countWords(dto.text);
-    if (!byoConfig && dto.kind !== 'AUTO' && words > MANUAL_REVIEW_WORD_LIMIT) {
-      throw new BadRequestException(`Select ${MANUAL_REVIEW_WORD_LIMIT} words or fewer`);
-    }
-
     const units = reviewUnits(words);
-    if (!byoConfig) await this.usage.ensureQuota(userId);
+    if (!byoConfig) await this.usage.ensureQuota(userId, units);
     const source = byoConfig ? 'BYO_CLOUD' : 'BUILT_IN';
+    const context = await this.loadPromptContext(dto);
 
     if (dto.kind === 'ASK') {
+      const askInput = {
+        noteSummary: note.reviewSummary,
+        priorBlocks: context.priorBlocks,
+        text: dto.text,
+        question: dto.question,
+      };
       const call = await this.runLlm(
         byoConfig,
-        (config) =>
-          this.byoClient.ask(config, {
-            noteSummary: note.reviewSummary,
-            text: dto.text,
-            question: dto.question,
-          }),
-        () =>
-          this.llm.ask({ noteSummary: note.reviewSummary, text: dto.text, question: dto.question }),
+        (config) => this.byoClient.ask(config, askInput),
+        () => this.llm.ask(askInput),
       );
 
       const saved = await this.prisma.review.create({
@@ -177,15 +231,16 @@ export class ReviewsService {
       return { review: saved as ReviewRow, summary: call.output.summary };
     }
 
+    const reviewInput = {
+      noteSummary: note.reviewSummary,
+      ...context,
+      text: dto.text,
+      types: dto.types,
+    };
     const call = await this.runLlm(
       byoConfig,
-      (config) =>
-        this.byoClient.review(config, {
-          noteSummary: note.reviewSummary,
-          text: dto.text,
-          types: dto.types,
-        }),
-      () => this.llm.review({ noteSummary: note.reviewSummary, text: dto.text, types: dto.types }),
+      (config) => this.byoClient.review(config, reviewInput),
+      () => this.llm.review(reviewInput),
     );
 
     const empty = isEmptyReviewOutput(call.output);
@@ -228,6 +283,7 @@ export class ReviewsService {
           ...(dto.kind === 'AUTO' ? { reviewCheckpoint: dto.anchorTo } : {}),
         },
       }),
+      this.recordScannedBlock(dto),
     ]);
 
     return { review: saved, summary: call.output.summary };
@@ -295,13 +351,16 @@ export class ReviewsService {
       saved = row as ReviewRow;
     }
 
-    await this.prisma.note.update({
-      where: { id: dto.noteId },
-      data: {
-        reviewSummary: dto.output.summary,
-        ...(dto.kind === 'AUTO' ? { reviewCheckpoint: dto.anchorTo } : {}),
-      },
-    });
+    await Promise.all([
+      this.prisma.note.update({
+        where: { id: dto.noteId },
+        data: {
+          reviewSummary: dto.output.summary,
+          ...(dto.kind === 'AUTO' ? { reviewCheckpoint: dto.anchorTo } : {}),
+        },
+      }),
+      this.recordScannedBlock(dto),
+    ]);
 
     return { review: saved, summary: dto.output.summary };
   }

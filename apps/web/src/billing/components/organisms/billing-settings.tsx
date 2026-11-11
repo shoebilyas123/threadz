@@ -1,17 +1,13 @@
-import { components, lib } from '@/globals';
-import { SUBSCRIPTION_INTERVALS, type SubscriptionInterval } from '@brainstormer/shared';
+import { components } from '@/globals';
+import type { SubscriptionInterval } from '@brainstormer/shared';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { INTERVAL_LABELS } from '../../constants/interval-labels';
 import { useBilling } from '../../hooks/use-billing';
 import { useBillingHistory } from '../../hooks/use-billing-history';
 import { usePricing } from '../../hooks/use-pricing';
 import { daysUntil } from '../../lib/days-until';
-import { formatPrice } from '../../lib/format-price';
-
-const INTERVAL_LABELS: Record<SubscriptionInterval, string> = {
-  MONTHLY: 'Monthly',
-  YEARLY: 'Yearly',
-};
+import { PlanPicker } from '../molecules/plan-picker';
 
 const URGENT_DAYS_REMAINING = 10;
 
@@ -37,7 +33,8 @@ export function BillingSettings() {
   const summary = usage.data;
   const isPaid = summary?.plan === 'PAID';
   const isCancelling = Boolean(summary?.cancelAtPeriodEnd);
-  const endDate = summary ? new Date(summary.cycleEnd).toLocaleDateString() : null;
+  const endDate = summary ? new Date(summary.periodEnd).toLocaleDateString() : null;
+  const resetDate = summary ? new Date(summary.cycleEnd).toLocaleDateString() : null;
 
   return (
     <components.Card>
@@ -53,7 +50,7 @@ export function BillingSettings() {
       <components.CardContent className="space-y-6">
         {summary ? (
           isCancelling ? (
-            daysUntil(summary.cycleEnd) < URGENT_DAYS_REMAINING ? (
+            daysUntil(summary.periodEnd) < URGENT_DAYS_REMAINING ? (
               <p
                 role="alert"
                 className="text-destructive bg-destructive/10 flex items-start gap-2 rounded-sm px-3 py-2 text-sm"
@@ -65,7 +62,10 @@ export function BillingSettings() {
               <p className="text-muted-foreground text-sm">Your subscription ends on {endDate}.</p>
             )
           ) : (
-            <p className="text-muted-foreground text-sm">Renews/resets on {endDate}.</p>
+            <p className="text-muted-foreground text-sm">
+              Renews/resets on {endDate}.
+              {resetDate === endDate ? null : ` Your units reset on ${resetDate}.`}
+            </p>
           )
         ) : null}
 
@@ -83,27 +83,12 @@ export function BillingSettings() {
           )
         ) : (
           <>
-            <div className="space-y-2">
-              <components.Label>Billing interval</components.Label>
-              <div className="bg-muted flex rounded-full p-1">
-                {SUBSCRIPTION_INTERVALS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setBillingInterval(value)}
-                    className={lib.cn(
-                      'flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
-                      billingInterval === value
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground',
-                    )}
-                  >
-                    {INTERVAL_LABELS[value]} -{' '}
-                    {formatPrice(pricing.data.prices[value], pricing.data.currency)}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <PlanPicker
+              value={billingInterval}
+              onChange={setBillingInterval}
+              prices={pricing.data.prices}
+              currency={pricing.data.currency}
+            />
 
             <components.Button
               type="button"

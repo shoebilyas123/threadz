@@ -10,6 +10,7 @@ export {
   AlertDialogTrigger,
 } from './alert-dialog';
 export { Avatar, AvatarFallback, AvatarImage } from './avatar';
+export { BetaRibbon } from './beta-ribbon';
 export { Button, buttonVariants } from './button';
 export type { ButtonProps } from './button';
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card';

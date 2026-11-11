@@ -1,18 +1,22 @@
 import {
   type AskOutput,
+  type AskPromptInput,
   type ByoProviderType,
   type ReviewOutput,
-  type ReviewType,
+  type ReviewPromptInput,
+  type ReviewPromptParts,
   askOutputSchema,
-  buildAskUserMessage,
+  buildAskUserMessageParts,
   buildReviewSystemPrompt,
-  buildReviewUserMessage,
+  buildReviewUserMessageParts,
+  joinPromptParts,
   reviewOutputSchema,
 } from '@brainstormer/shared';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Injectable, Logger } from '@nestjs/common';
 import type { ZodType } from 'zod';
+import { toContentBlocks } from '../llm/prompt-blocks.js';
 import { ByoUnavailableException } from './byo-llm.errors.js';
 
 const MAX_TOKENS = 2048;
@@ -29,29 +33,23 @@ export interface ByoCallConfig {
 export class ByoLlmClientService {
   private readonly logger = new Logger(ByoLlmClientService.name);
 
-  async review(
-    config: ByoCallConfig,
-    input: { noteSummary: string | null; text: string; types: ReviewType[] },
-  ): Promise<ReviewOutput> {
-    return this.call(config, reviewOutputSchema, buildReviewUserMessage(input));
+  async review(config: ByoCallConfig, input: ReviewPromptInput): Promise<ReviewOutput> {
+    return this.call(config, reviewOutputSchema, buildReviewUserMessageParts(input));
   }
 
-  async ask(
-    config: ByoCallConfig,
-    input: { noteSummary: string | null; text: string; question: string },
-  ): Promise<AskOutput> {
-    return this.call(config, askOutputSchema, buildAskUserMessage(input));
+  async ask(config: ByoCallConfig, input: AskPromptInput): Promise<AskOutput> {
+    return this.call(config, askOutputSchema, buildAskUserMessageParts(input));
   }
 
   private async call<T>(
     config: ByoCallConfig,
     schema: ZodType<T>,
-    userMessage: string,
+    parts: ReviewPromptParts,
   ): Promise<T> {
     try {
       return config.providerType === 'ANTHROPIC'
-        ? await this.callAnthropic(config, schema, userMessage)
-        : await this.callOpenAiCompatible(config, schema, userMessage);
+        ? await this.callAnthropic(config, schema, parts)
+        : await this.callOpenAiCompatible(config, schema, parts);
     } catch (error) {
       if (error instanceof ByoUnavailableException) throw error;
       const message = error instanceof Error ? error.message : String(error);
@@ -63,14 +61,14 @@ export class ByoLlmClientService {
   private async callAnthropic<T>(
     config: ByoCallConfig,
     schema: ZodType<T>,
-    userMessage: string,
+    parts: ReviewPromptParts,
   ): Promise<T> {
     const client = new Anthropic({ apiKey: config.apiKey, baseURL: config.baseUrl });
     const response = await client.messages.parse({
       model: config.model,
       max_tokens: MAX_TOKENS,
       system: [{ type: 'text', text: buildReviewSystemPrompt() }],
-      messages: [{ role: 'user', content: userMessage }],
+      messages: [{ role: 'user', content: toContentBlocks(parts) }],
       output_config: { format: zodOutputFormat(schema), effort: 'low' },
     });
 
@@ -83,12 +81,12 @@ export class ByoLlmClientService {
   private async callOpenAiCompatible<T>(
     config: ByoCallConfig,
     schema: ZodType<T>,
-    userMessage: string,
+    parts: ReviewPromptParts,
   ): Promise<T> {
     const systemMessage = `${buildReviewSystemPrompt()}\n\nRespond with a single JSON object matching the expected shape, and nothing else.`;
     const messages = [
       { role: 'system', content: systemMessage },
-      { role: 'user', content: userMessage },
+      { role: 'user', content: joinPromptParts(parts) },
     ];
 
     const first = this.parseJson(await this.chatCompletion(config, { messages }));

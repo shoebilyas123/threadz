@@ -1,5 +1,6 @@
-export const FREE_UNITS_PER_CYCLE = 30;
-export const PAID_UNITS_PER_CYCLE = 3000;
+export const FREE_UNITS_PER_CYCLE = 16;
+export const PAID_UNITS_PER_CYCLE = 516;
+export const UNIT_OVERAGE_BUFFER = 6;
 
 export const SUBSCRIPTION_INTERVALS = ['MONTHLY', 'YEARLY'] as const;
 

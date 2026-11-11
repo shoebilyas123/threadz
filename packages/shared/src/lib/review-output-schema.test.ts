@@ -15,12 +15,48 @@ describe('reviewOutputSchema', () => {
   it('rejects a missing field', () => {
     expect(reviewOutputSchema.safeParse({ factCheck: [], summary: 'x' }).success).toBe(false);
   });
+
+  it('defaults resolvedByContext to empty when a provider omits it', () => {
+    const result = reviewOutputSchema.parse({
+      factCheck: [],
+      misleading: [],
+      wrongAssumptions: [],
+      summary: 'x',
+    });
+
+    expect(result.resolvedByContext).toEqual([]);
+  });
+
+  it('keeps resolvedByContext when it is provided', () => {
+    const result = reviewOutputSchema.parse({
+      resolvedByContext: ['Qualifier already given in the first paragraph.'],
+      factCheck: [],
+      misleading: [],
+      wrongAssumptions: [],
+      summary: 'x',
+    });
+
+    expect(result.resolvedByContext).toEqual(['Qualifier already given in the first paragraph.']);
+  });
 });
 
 describe('isEmptyReviewOutput', () => {
   it('is true when every category is empty', () => {
     expect(
       isEmptyReviewOutput({
+        resolvedByContext: [],
+        factCheck: [],
+        misleading: [],
+        wrongAssumptions: [],
+        summary: 'Still a summary.',
+      }),
+    ).toBe(true);
+  });
+
+  it('is still true when the only content is points dropped as already resolved', () => {
+    expect(
+      isEmptyReviewOutput({
+        resolvedByContext: ['Already qualified earlier.'],
         factCheck: [],
         misleading: [],
         wrongAssumptions: [],
@@ -32,6 +68,7 @@ describe('isEmptyReviewOutput', () => {
   it('is false when any category has a finding', () => {
     expect(
       isEmptyReviewOutput({
+        resolvedByContext: [],
         factCheck: ['The claim about X is wrong'],
         misleading: [],
         wrongAssumptions: [],

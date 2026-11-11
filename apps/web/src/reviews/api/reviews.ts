@@ -41,17 +41,3 @@ export function updateReviewAnchor(
 ): Promise<void> {
   return api.apiJson<void>(`/reviews/${reviewId}`, 'PATCH', { anchorFrom, anchorTo });
 }
-
-export interface UsageSummary {
-  plan: 'FREE' | 'PAID';
-  unitsUsed: number;
-  unitsCap: number;
-  cycleEnd: string;
-  cancelAtPeriodEnd: boolean;
-}
-
-export const usageKey = ['usage'] as const;
-
-export function fetchUsage(): Promise<UsageSummary> {
-  return api.apiRequest<UsageSummary>('/usage');
-}

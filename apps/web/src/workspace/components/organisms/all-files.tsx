@@ -132,7 +132,10 @@ export function AllFiles({ folderId }: AllFilesProps) {
               New
             </components.Button>
           </components.DropdownMenuTrigger>
-          <components.DropdownMenuContent align="end">
+          <components.DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
             <components.DropdownMenuItem onSelect={() => setCreating('note')}>
               <FilePlus />
               New Note

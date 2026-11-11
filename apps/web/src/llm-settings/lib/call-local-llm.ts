@@ -1,8 +1,9 @@
 import {
   type AskOutput,
+  type AskPromptInput,
   type ByoProviderType,
   type ReviewOutput,
-  type ReviewType,
+  type ReviewPromptInput,
   askOutputSchema,
   buildAskUserMessage,
   buildReviewSystemPrompt,
@@ -93,15 +94,12 @@ async function callLocal<T>(
 /** Calls a local BYO provider (from the browser) for a standard review. */
 export function callLocalReview(
   config: LocalLlmConfig,
-  input: { noteSummary: string | null; text: string; types: ReviewType[] },
+  input: ReviewPromptInput,
 ): Promise<ReviewOutput> {
   return callLocal(config, reviewOutputSchema, buildReviewUserMessage(input));
 }
 
 /** Calls a local BYO provider (from the browser) for an Ask AI question. */
-export function callLocalAsk(
-  config: LocalLlmConfig,
-  input: { noteSummary: string | null; text: string; question: string },
-): Promise<AskOutput> {
+export function callLocalAsk(config: LocalLlmConfig, input: AskPromptInput): Promise<AskOutput> {
   return callLocal(config, askOutputSchema, buildAskUserMessage(input));
 }

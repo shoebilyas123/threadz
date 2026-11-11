@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchUsage, usageKey } from '../api/reviews';
+import { fetchUsage, usageKey } from '../api/usage';
 
 /**
  * Loads the signed-in user's current review-unit usage and cap for this billing cycle.

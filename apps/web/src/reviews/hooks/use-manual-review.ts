@@ -1,8 +1,9 @@
+import { api as billingApi } from '@/billing';
 import { api } from '@/globals';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { createLocalReview, createReview, reviewsKey, usageKey } from '../api/reviews';
+import { createLocalReview, createReview, reviewsKey } from '../api/reviews';
 import type {
   CreateAskInput,
   CreateLocalAskInput,
@@ -34,7 +35,7 @@ export function useManualReview(noteId: string) {
     mutationFn: (input) => ('output' in input ? createLocalReview(input) : createReview(input)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: reviewsKey(noteId) });
-      void queryClient.invalidateQueries({ queryKey: usageKey });
+      void queryClient.invalidateQueries({ queryKey: billingApi.usageKey });
     },
     onError: (error) => {
       if (error instanceof api.ApiError && error.status === 402) {
