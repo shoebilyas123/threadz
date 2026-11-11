@@ -25,7 +25,7 @@ export function NoteEditor({ initialContent, onChange, onEditor }: NoteEditorPro
     editorProps: {
       attributes: {
         class:
-          'prose prose-invert prose-sm sm:prose-base focus:outline-none max-w-none min-h-[60dvh] pb-24',
+          'prose dark:prose-invert prose-sm sm:prose-base focus:outline-none max-w-none min-h-[60dvh] pb-24',
       },
     },
     onUpdate({ editor: instance }) {

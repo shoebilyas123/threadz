@@ -20,7 +20,7 @@ export function MockNoteEditor({ reviewedSentence, containerRef, overlay }: Mock
     <div className="mx-auto flex w-1/2 max-w-[570px] flex-col px-4 py-8">
       <p className="text-3xl font-semibold tracking-tight">{SAMPLE_NOTE_TITLE}</p>
       <div ref={containerRef} className="relative mt-6 flex-1">
-        <div className="tiptap prose prose-invert prose-sm max-w-none">
+        <div className="tiptap prose dark:prose-invert prose-sm max-w-none">
           <p>{SAMPLE_NOTE_INTRO}</p>
           {reviewedSentence ? <p>{reviewedSentence}</p> : null}
           <p>{SAMPLE_NOTE_OUTRO}</p>

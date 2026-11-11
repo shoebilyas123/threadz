@@ -6,6 +6,51 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
+
+  --background: #fafafa;
+  --foreground: #09090b;
+
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+
+  --primary: #7c3aed;
+  --primary-foreground: #fafafa;
+
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+
+  --muted: #f4f4f5;
+  --muted-foreground: #71717a;
+
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+
+  --destructive: #dc2626;
+  --destructive-foreground: #fef2f2;
+
+  --warning: #d97706;
+  --warning-foreground: #fffbeb;
+
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #7c3aed;
+
+  --review-analyzing: rgb(124 58 237 / 0.12);
+  --review-selection: rgb(124 58 237 / 0.2);
+  --review-leader: #18181b;
+
+  --radius: 0.5rem;
+
+  --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.18);
+  --elevation-floating: 0 12px 32px -10px rgb(0 0 0 / 0.16);
+}
+
+.dark {
+  color-scheme: dark;
+
   --background: #09090b;
   --foreground: #fafafa;
 
@@ -40,14 +85,8 @@
   --review-selection: rgb(167 139 250 / 0.25);
   --review-leader: #ffffff;
 
-  --radius: 0.5rem;
-
   --elevation-popover: 0 16px 40px -12px rgb(0 0 0 / 0.65);
   --elevation-floating: 0 12px 32px -10px rgb(0 0 0 / 0.7);
-}
-
-.dark {
-  color-scheme: dark;
 }
 
 @theme inline {
@@ -117,7 +156,7 @@
 }
 
 @layer components {
-  /* Tiptap editor: prose-invert covers most elements; these fill in what it
+  /* Tiptap editor: dark:prose-invert covers most elements in dark mode; these fill in what it
      doesn't (task lists, placeholder text) and tie a few colors to our tokens. */
   .tiptap {
     a {
@@ -172,16 +211,21 @@
     }
 
     /* The squiggle color is duplicated from --primary: a data-URI SVG background-image can't
-       read a CSS custom property, so this has to be kept in sync by hand if --primary changes. */
+       read a CSS custom property, so the light (default) and .dark stroke colors have to be
+       kept in sync by hand if --primary changes. */
     .review-pending-highlight {
       background-color: var(--review-analyzing);
       border-radius: 2px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' stroke='%23a78bfa' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' stroke='%237c3aed' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
       background-repeat: repeat-x;
       background-position: bottom left;
       background-size: 16px 6px;
       animation: review-scan-wave 650ms linear infinite;
     }
+  }
+
+  .dark .tiptap .review-pending-highlight {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6' viewBox='0 0 16 6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' stroke='%23a78bfa' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
   }
 
   /* The sparkle/box-bounce loading indicator shown beside "Review..." while a scan is in flight. */
