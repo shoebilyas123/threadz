@@ -97,10 +97,16 @@ run in CI.
 
 ## Production deployment (home server + Cloudflare Tunnel)
 
-Everything runs through `docker-compose.prod.yml`: Postgres, Azurite, the API, a Caddy
-container (serves the web build and reverse-proxies `/api/*` to the API, same origin), and
-`cloudflared`. Only Caddy's port is published, and only to `127.0.0.1`, so the server is not
-directly reachable from the internet — the tunnel is the sole public ingress.
+Everything runs through `docker-compose.prod.yml`: the API, a Caddy container (serves the web
+build and reverse-proxies `/api/*` to the API, same origin), and `cloudflared`. Only Caddy's
+port is published, and only to `127.0.0.1`, so the server is not directly reachable from the
+internet — the tunnel is the sole public ingress.
+
+The database and file storage are **not** containers here — prod talks to a real
+**Azure Database for PostgreSQL Flexible Server** and a real **Azure Storage Account**
+(`DATABASE_URL` / `AZURE_STORAGE_CONNECTION_STRING` in `.env.production`), with the home
+server's outbound public IP allow-listed in both resources' firewall rules. (Dev still uses
+the local Postgres and Azurite containers from `docker-compose.yml` — nothing there changes.)
 
 **One-time setup, on the home server:**
 
@@ -114,7 +120,8 @@ cloudflared tunnel token threadz-prod   # copy this into CLOUDFLARE_TUNNEL_TOKEN
 
 ```sh
 cp .env.production.example .env.production
-# fill in WEB_ORIGIN, CLOUDFLARE_TUNNEL_TOKEN, POSTGRES_PASSWORD, and the three secrets:
+# fill in WEB_ORIGIN, CLOUDFLARE_TUNNEL_TOKEN, DATABASE_URL, AZURE_STORAGE_CONNECTION_STRING,
+# and the three secrets:
 printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\n' \
   "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" "$(openssl rand -base64 32)"
 ```
