@@ -33,6 +33,16 @@ function normalizeForMatch(text: string): string {
     .trim();
 }
 
+/**
+ * Reduces text to bare letters and digits so Markdown syntax never makes a stored plain-text
+ * block look missing from the note's Markdown content.
+ * @param text Plain or Markdown text.
+ * @returns The text with every other character run collapsed to a single space.
+ */
+function normalizeForBlockMatch(text: string): string {
+  return text.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 @Injectable()
 export class NotesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -117,8 +127,35 @@ export class NotesService {
 
     if (dto.content === undefined) return save;
 
-    const [, updated] = await Promise.all([this.pruneOrphanedReviews(id, dto.content), save]);
+    const [, , updated] = await Promise.all([
+      this.pruneOrphanedReviews(id, dto.content),
+      this.pruneOrphanedScannedBlocks(id, dto.content),
+      save,
+    ]);
     return updated;
+  }
+
+  /**
+   * Deletes any of a note's scanned blocks whose text no longer appears in the just-saved
+   * content, so review context never quotes text the note no longer contains.
+   * @param noteId The note being saved.
+   * @param content The note's new Markdown content.
+   */
+  private async pruneOrphanedScannedBlocks(noteId: string, content: string): Promise<void> {
+    const blocks = await this.prisma.scannedBlock.findMany({
+      where: { noteId },
+      select: { id: true, text: true },
+    });
+    if (blocks.length === 0) return;
+
+    const normalizedContent = normalizeForBlockMatch(content);
+    const staleIds = blocks
+      .filter((block) => !normalizedContent.includes(normalizeForBlockMatch(block.text)))
+      .map((block) => block.id);
+
+    if (staleIds.length > 0) {
+      await this.prisma.scannedBlock.deleteMany({ where: { id: { in: staleIds } } });
+    }
   }
 
   /**

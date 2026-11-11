@@ -1,4 +1,5 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import type { ReviewOutput } from '@brainstormer/shared';
+import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
@@ -17,6 +18,7 @@ const prisma = {
     deleteMany: vi.fn<() => unknown>(),
     updateMany: vi.fn<() => unknown>(),
   },
+  scannedBlock: { create: vi.fn<() => unknown>(), findMany: vi.fn<() => unknown>() },
 };
 const llm = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 const usage = { ensureQuota: vi.fn<() => unknown>(), record: vi.fn<() => unknown>() };
@@ -27,6 +29,7 @@ const USER = 'user-1';
 const NOTE = { id: 'note-1', reviewSummary: 'Earlier context.' };
 
 const emptyOutput = {
+  resolvedByContext: [],
   factCheck: [],
   misleading: [],
   wrongAssumptions: [],
@@ -34,6 +37,7 @@ const emptyOutput = {
 };
 
 const findingOutput = {
+  resolvedByContext: [],
   factCheck: ['The claim about X is wrong.'],
   misleading: [],
   wrongAssumptions: [],
@@ -68,10 +72,12 @@ const autoDto: CreateReviewDto = {
 beforeEach(() => {
   prisma.note.findFirst.mockReset().mockResolvedValue(NOTE);
   prisma.note.update.mockReset().mockResolvedValue({});
-  prisma.review.findMany.mockReset();
+  prisma.review.findMany.mockReset().mockResolvedValue([]);
   prisma.review.create.mockReset();
   prisma.review.deleteMany.mockReset();
   prisma.review.updateMany.mockReset();
+  prisma.scannedBlock.create.mockReset().mockResolvedValue({});
+  prisma.scannedBlock.findMany.mockReset().mockResolvedValue([]);
   llm.review.mockReset();
   llm.ask.mockReset();
   usage.ensureQuota.mockReset().mockResolvedValue(undefined);
@@ -115,28 +121,50 @@ describe('ReviewsService.create - ownership and quota', () => {
   });
 });
 
-describe('ReviewsService.create - the 256-word cap', () => {
-  const longText = Array.from({ length: 257 }, (_, i) => `word${i}`).join(' ');
+const wordsOf = (count: number) => Array.from({ length: count }, (_, i) => `word${i}`).join(' ');
 
-  it('rejects a MANUAL selection over 256 words', async () => {
+describe('ReviewsService.create - pricing instead of a word cap', () => {
+  it('accepts a MANUAL selection of any length and charges one unit per 120 words', async () => {
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
     const service = await buildService();
-    const dto: CreateReviewDto = { ...autoDto, kind: 'MANUAL', text: longText };
 
-    await expect(service.create(USER, dto)).rejects.toThrow(BadRequestException);
-    expect(usage.ensureQuota).not.toHaveBeenCalled();
+    await service.create(USER, { ...autoDto, kind: 'MANUAL', text: wordsOf(1000) });
+
+    expect(llm.review).toHaveBeenCalledTimes(1);
+    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 9);
   });
 
-  it('does not cap an AUTO review, however long the accumulated text is', async () => {
-    llm.review.mockResolvedValue({
-      output: emptyOutput,
-      inputTokens: 100,
-      outputTokens: 50,
-      model: 'claude-haiku-5-5',
-    });
+  it('prices an AUTO review the same way', async () => {
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
     const service = await buildService();
-    const dto: CreateReviewDto = { ...autoDto, kind: 'AUTO', text: longText };
 
-    await expect(service.create(USER, dto)).resolves.toBeTruthy();
+    await service.create(USER, { ...autoDto, kind: 'AUTO', text: wordsOf(241) });
+
+    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 3);
+  });
+
+  it('checks the quota for at least one unit on a very short text', async () => {
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
+    const service = await buildService();
+
+    await service.create(USER, { ...autoDto, text: 'Short.' });
+
+    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 1);
+  });
+
+  it('never checks the quota for a BYO cloud provider, however long the text', async () => {
+    byoLlm.getActiveDecrypted.mockResolvedValue({
+      providerType: 'ANTHROPIC',
+      baseUrl: 'https://example.test',
+      model: 'm',
+      apiKey: 'k',
+    });
+    byoClient.review.mockResolvedValue(emptyOutput);
+    const service = await buildService();
+
+    await service.create(USER, { ...autoDto, kind: 'MANUAL', text: wordsOf(1000) });
+
+    expect(usage.ensureQuota).not.toHaveBeenCalled();
   });
 });
 
@@ -231,6 +259,182 @@ describe('ReviewsService.create - the AUTO checkpoint', () => {
   });
 });
 
+const llmResult = (output: ReviewOutput) => ({
+  output,
+  inputTokens: 100,
+  outputTokens: 50,
+  model: 'claude-haiku-5-5',
+});
+
+const localDto = (overrides: Partial<CreateLocalReviewDto>): CreateLocalReviewDto =>
+  ({ ...autoDto, output: emptyOutput, ...overrides }) as CreateLocalReviewDto;
+
+describe('ReviewsService - scanned blocks', () => {
+  it('records the scanned text after an AUTO review that found nothing', async () => {
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(prisma.review.create).not.toHaveBeenCalled();
+    expect(prisma.scannedBlock.create).toHaveBeenCalledWith({
+      data: { noteId: NOTE.id, anchorFrom: 0, anchorTo: 20, text: autoDto.text },
+    });
+  });
+
+  it('records the scanned text after an AUTO review that found something', async () => {
+    llm.review.mockResolvedValue(llmResult(findingOutput));
+    prisma.review.create.mockResolvedValue({ id: 'r1' });
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(prisma.scannedBlock.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('records nothing for MANUAL or ASK reviews', async () => {
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
+    llm.ask.mockResolvedValue({
+      output: { answer: ['Fine.'], summary: 'Updated summary.' },
+      inputTokens: 80,
+      outputTokens: 30,
+      model: 'claude-haiku-5-5',
+    });
+    prisma.review.create.mockResolvedValue({ id: 'r1' });
+    const service = await buildService();
+
+    await service.create(USER, { ...autoDto, kind: 'MANUAL' });
+    await service.create(USER, {
+      kind: 'ASK',
+      noteId: NOTE.id,
+      anchorFrom: 0,
+      anchorTo: 10,
+      text: 'The selected sentence.',
+      question: 'Is this accurate?',
+    });
+
+    expect(prisma.scannedBlock.create).not.toHaveBeenCalled();
+  });
+
+  it('records the scanned text for a local BYO AUTO review, found-nothing included', async () => {
+    const service = await buildService();
+
+    await service.createLocal(USER, localDto({ anchorTo: 42 }));
+
+    expect(prisma.scannedBlock.create).toHaveBeenCalledWith({
+      data: { noteId: NOTE.id, anchorFrom: 0, anchorTo: 42, text: autoDto.text },
+    });
+  });
+
+  it('records nothing for a local BYO MANUAL review', async () => {
+    const service = await buildService();
+
+    await service.createLocal(USER, localDto({ kind: 'MANUAL' }));
+
+    expect(prisma.scannedBlock.create).not.toHaveBeenCalled();
+  });
+});
+
+const earlier = (factCheck: string[]) => ({ output: { ...emptyOutput, factCheck } });
+
+describe('ReviewsService.create - prompt context', () => {
+  it('gives the LLM the earlier scanned blocks, oldest first, and asks only for ones before the anchor', async () => {
+    prisma.scannedBlock.findMany.mockResolvedValue([{ text: 'First.' }, { text: 'Second.' }]);
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
+    const service = await buildService();
+
+    await service.create(USER, { ...autoDto, anchorFrom: 40, anchorTo: 60 });
+
+    expect(prisma.scannedBlock.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { noteId: NOTE.id, anchorTo: { lte: 40 } } }),
+    );
+    expect(llm.review).toHaveBeenCalledWith(
+      expect.objectContaining({ priorBlocks: ['First.', 'Second.'] }),
+    );
+  });
+
+  it('passes earlier findings oldest first so they are not repeated', async () => {
+    prisma.review.findMany.mockResolvedValue([
+      earlier(['Newer finding.']),
+      earlier(['Older finding.']),
+    ]);
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(llm.review).toHaveBeenCalledWith(
+      expect.objectContaining({ priorFindings: ['Older finding.', 'Newer finding.'] }),
+    );
+  });
+
+  it('still sends the rolling summary alongside the earlier blocks', async () => {
+    prisma.scannedBlock.findMany.mockResolvedValue([{ text: 'First.' }]);
+    llm.review.mockResolvedValue(llmResult(emptyOutput));
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(llm.review).toHaveBeenCalledWith(
+      expect.objectContaining({ noteSummary: 'Earlier context.', priorBlocks: ['First.'] }),
+    );
+  });
+
+  it('gives Ask AI the earlier blocks but no findings, and never reads reviews', async () => {
+    prisma.scannedBlock.findMany.mockResolvedValue([{ text: 'First.' }]);
+    prisma.review.create.mockResolvedValue({ id: 'r1' });
+    llm.ask.mockResolvedValue({
+      output: { answer: ['Fine.'], summary: 'Updated summary.' },
+      inputTokens: 80,
+      outputTokens: 30,
+      model: 'claude-haiku-5-5',
+    });
+    const service = await buildService();
+
+    await service.create(USER, {
+      kind: 'ASK',
+      noteId: NOTE.id,
+      anchorFrom: 40,
+      anchorTo: 60,
+      text: 'The selected sentence.',
+      question: 'Is this accurate?',
+    });
+
+    expect(prisma.review.findMany).not.toHaveBeenCalled();
+    expect(llm.ask).toHaveBeenCalledWith(expect.objectContaining({ priorBlocks: ['First.'] }));
+    expect(llm.ask).toHaveBeenCalledWith(
+      expect.not.objectContaining({ priorFindings: expect.anything() }),
+    );
+  });
+
+  it('gives a BYO cloud provider the same context', async () => {
+    byoLlm.getActiveDecrypted.mockResolvedValue({
+      providerType: 'ANTHROPIC',
+      baseUrl: 'https://example.test',
+      model: 'm',
+      apiKey: 'k',
+    });
+    prisma.scannedBlock.findMany.mockResolvedValue([{ text: 'First.' }]);
+    byoClient.review.mockResolvedValue(emptyOutput);
+    const service = await buildService();
+
+    await service.create(USER, autoDto);
+
+    expect(byoClient.review).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ priorBlocks: ['First.'] }),
+    );
+  });
+
+  it('does not load any context when the quota check rejects the call', async () => {
+    usage.ensureQuota.mockRejectedValue(new Error('402'));
+    const service = await buildService();
+
+    await expect(service.create(USER, autoDto)).rejects.toThrow('402');
+    expect(prisma.scannedBlock.findMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('ReviewsService.create - Ask AI', () => {
   const askDto: CreateReviewDto = {
     kind: 'ASK',
@@ -261,13 +465,20 @@ describe('ReviewsService.create - Ask AI', () => {
     );
   });
 
-  it('caps Ask AI selections at 256 words too', async () => {
+  it('prices an Ask AI selection by its length instead of capping it', async () => {
     const longText = Array.from({ length: 300 }, (_, i) => `word${i}`).join(' ');
+    prisma.review.create.mockResolvedValue({ id: 'r1' });
+    llm.ask.mockResolvedValue({
+      output: { answer: ['Fine.'], summary: 'Updated summary.' },
+      inputTokens: 80,
+      outputTokens: 30,
+      model: 'claude-haiku-5-5',
+    });
     const service = await buildService();
 
-    await expect(service.create(USER, { ...askDto, text: longText })).rejects.toThrow(
-      BadRequestException,
-    );
+    await service.create(USER, { ...askDto, text: longText });
+
+    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 3);
   });
 });
 

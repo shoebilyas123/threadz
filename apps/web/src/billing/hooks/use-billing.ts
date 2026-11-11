@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Hooks as ReviewsHooks, api as reviewsApi } from '@/reviews';
 import {
   type CreateSubscriptionInput,
   billingHistoryKey,
@@ -8,7 +7,9 @@ import {
   confirmPayment,
   createSubscription,
 } from '../api/billing';
+import { usageKey } from '../api/usage';
 import { openCheckout } from '../lib/razorpay-checkout';
+import { useUsage } from './use-usage';
 
 /**
  * Loads usage/plan info and exposes subscribe/cancel mutations. Subscribing opens Razorpay
@@ -18,11 +19,11 @@ import { openCheckout } from '../lib/razorpay-checkout';
  * @returns The usage summary query, plus `subscribe` and `cancel` mutations.
  */
 export function useBilling() {
-  const usage = ReviewsHooks.useUsage();
+  const usage = useUsage();
   const queryClient = useQueryClient();
 
   const invalidateBilling = () => {
-    void queryClient.invalidateQueries({ queryKey: reviewsApi.usageKey });
+    void queryClient.invalidateQueries({ queryKey: usageKey });
     void queryClient.invalidateQueries({ queryKey: billingHistoryKey });
   };
 

@@ -16,6 +16,10 @@ const prisma = {
     findMany: vi.fn<() => unknown>(),
     deleteMany: vi.fn<() => unknown>(),
   },
+  scannedBlock: {
+    findMany: vi.fn<() => unknown>(),
+    deleteMany: vi.fn<() => unknown>(),
+  },
 };
 
 const USER = 'user-1';
@@ -34,6 +38,8 @@ beforeEach(() => {
   for (const fn of Object.values(prisma.note)) fn.mockReset();
   prisma.review.findMany.mockReset().mockResolvedValue([]);
   prisma.review.deleteMany.mockReset();
+  prisma.scannedBlock.findMany.mockReset().mockResolvedValue([]);
+  prisma.scannedBlock.deleteMany.mockReset();
 });
 
 describe('NotesService.create', () => {
@@ -200,6 +206,56 @@ describe('NotesService.update - orphaned reviews', () => {
     });
 
     expect(prisma.review.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotesService.update - orphaned scanned blocks', () => {
+  beforeEach(() => {
+    prisma.note.findFirst.mockResolvedValue({ id: 'n1', version: 5 });
+    prisma.note.update.mockResolvedValue({ id: 'n1', name: 'Idea', folderId: null, version: 6 });
+  });
+
+  it('never checks scanned blocks on a rename/move-only update', async () => {
+    const service = await buildService();
+
+    await service.update(USER, 'n1', { name: 'New' });
+
+    expect(prisma.scannedBlock.findMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes a block whose text is gone from the saved content', async () => {
+    prisma.scannedBlock.findMany.mockResolvedValue([{ id: 'b1', text: 'The claim about X' }]);
+    const service = await buildService();
+
+    await service.update(USER, 'n1', { content: 'A totally different paragraph.', version: 5 });
+
+    expect(prisma.scannedBlock.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['b1'] } } });
+  });
+
+  it('keeps a block whose text is still present', async () => {
+    prisma.scannedBlock.findMany.mockResolvedValue([{ id: 'b1', text: 'The claim about X' }]);
+    const service = await buildService();
+
+    await service.update(USER, 'n1', {
+      content: 'Some intro.\n\nThe claim about X is still here.',
+      version: 5,
+    });
+
+    expect(prisma.scannedBlock.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps a multi-block scan whose Markdown adds headings, emphasis and list bullets', async () => {
+    prisma.scannedBlock.findMany.mockResolvedValue([
+      { id: 'b1', text: 'Overview\nCosts less than five\nSecond point here' },
+    ]);
+    const service = await buildService();
+
+    await service.update(USER, 'n1', {
+      content: '## Overview\n\n- Costs **less** than five\n- Second point here',
+      version: 5,
+    });
+
+    expect(prisma.scannedBlock.deleteMany).not.toHaveBeenCalled();
   });
 });
 

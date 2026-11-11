@@ -1,1 +1,1 @@
-export { BillingSettings } from './organisms/index';
+export { BillingSettings, UpgradeDialog } from './organisms/index';

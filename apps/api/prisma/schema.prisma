@@ -162,12 +162,26 @@ model Note {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  folder  Folder?  @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  reviews Review[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder        Folder?        @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  reviews       Review[]
+  scannedBlocks ScannedBlock[]
 
   @@index([userId])
   @@index([folderId])
+}
+
+model ScannedBlock {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  noteId     String   @db.Uuid
+  anchorFrom Int
+  anchorTo   Int
+  text       String
+  createdAt  DateTime @default(now())
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId, createdAt])
 }
 
 model Review {

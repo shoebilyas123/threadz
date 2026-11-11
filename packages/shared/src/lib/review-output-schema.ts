@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const reviewOutputSchema = z.object({
+  resolvedByContext: z.array(z.string()).default([]),
   factCheck: z.array(z.string()),
   misleading: z.array(z.string()),
   wrongAssumptions: z.array(z.string()),

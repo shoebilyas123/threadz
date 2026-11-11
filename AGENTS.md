@@ -1,0 +1,1 @@
+- Before planning or making any edits, make sure to read and understand UI-Guidelines.md and PROMPT.md.

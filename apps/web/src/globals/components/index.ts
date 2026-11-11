@@ -11,6 +11,7 @@ export {
   Avatar,
   AvatarFallback,
   AvatarImage,
+  BetaRibbon,
   Button,
   buttonVariants,
   Card,

@@ -1,6 +1,8 @@
+import { api as billingApi } from '@/billing';
 import { api } from '@/globals';
 import { Hooks as LlmSettingsHooks, lib as llmSettingsLib } from '@/llm-settings';
 import {
+  AUTO_REVIEW_IDLE_RESET_MS,
   AUTO_REVIEW_MIN_NEW_WORDS,
   countWords,
   isLocalUrl,
@@ -12,7 +14,9 @@ import { Selection } from '@tiptap/pm/state';
 import { type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { createLocalReview, createReview, reviewsKey, usageKey } from '../api/reviews';
+import { createLocalReview, createReview, reviewsKey } from '../api/reviews';
+import type { ReviewRecord } from '../types/review';
+import { buildLocalReviewContext } from '../lib/local-review-context';
 import {
   addReviewAnchor,
   getReviewAnchorsState,
@@ -83,6 +87,10 @@ export function useAutoReview(
               types: settings.types,
               output: await llmSettingsLib.callLocalReview(local, {
                 noteSummary: summaryRef.current,
+                ...buildLocalReviewContext(
+                  editor.state.doc.textBetween(0, checkpoint, '\n', '\n'),
+                  queryClient.getQueryData<ReviewRecord[]>(reviewsKey(noteId)),
+                ),
                 text,
                 types: settings.types,
               }),
@@ -105,7 +113,7 @@ export function useAutoReview(
           window.setTimeout(() => setEmptyResult(editor, null), EMPTY_RESULT_DURATION_MS);
         }
         void queryClient.invalidateQueries({ queryKey: reviewsKey(noteId) });
-        void queryClient.invalidateQueries({ queryKey: usageKey });
+        void queryClient.invalidateQueries({ queryKey: billingApi.usageKey });
       } catch (error) {
         if (error instanceof api.ApiError && error.status === 402) {
           setPaused(true);
@@ -124,8 +132,32 @@ export function useAutoReview(
       }
     };
 
-    const interval = setInterval(() => void tick(), settings.intervalSec * 1000);
-    return () => clearInterval(interval);
+    const intervalRef: { current: ReturnType<typeof setInterval> | undefined } = {
+      current: undefined,
+    };
+    const idleTimeoutRef: { current: ReturnType<typeof window.setTimeout> | undefined } = {
+      current: undefined,
+    };
+
+    const startInterval = () => {
+      clearInterval(intervalRef.current);
+      intervalRef.current = setInterval(() => void tick(), settings.intervalSec * 1000);
+    };
+
+    const onUpdate = () => {
+      clearInterval(intervalRef.current);
+      window.clearTimeout(idleTimeoutRef.current);
+      idleTimeoutRef.current = window.setTimeout(startInterval, AUTO_REVIEW_IDLE_RESET_MS);
+    };
+
+    startInterval();
+    editor.on('update', onUpdate);
+
+    return () => {
+      clearInterval(intervalRef.current);
+      window.clearTimeout(idleTimeoutRef.current);
+      editor.off('update', onUpdate);
+    };
   }, [editor, noteId, settings, paused, queryClient, byoConfig, summaryRef, navigate]);
 
   return { paused, resume: () => setPaused(false) };
