@@ -22,7 +22,7 @@ export const envSchema = z.object({
 
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM: z.string().default(`${APP_NAME} <hello@threadz.app>`),
-  CONTACT_NOTIFY_EMAIL: z.email().default('shoebilyas432@gmail.com'),
+  CONTACT_NOTIFY_EMAIL: z.email().default('contact@threadz.app'),
 
   AZURE_STORAGE_CONNECTION_STRING: z.string().min(1),
   AZURE_STORAGE_CONTAINER: z.string().min(1).default('brainstormer'),
