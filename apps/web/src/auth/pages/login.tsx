@@ -7,7 +7,7 @@ export default function LoginPage() {
   return (
     <AuthShell
       title={`Sign in to ${APP_NAME}`}
-      description="An AI that thinks with you while you write."
+      description="Human First AI."
       footer={
         <span className="text-muted-foreground">
           No password needed — we email you a code each time.

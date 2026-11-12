@@ -1,6 +1,6 @@
 import { APP_NAME, FREE_UNITS_PER_CYCLE } from '@brainstormer/shared';
 
-export const HERO_HEADLINE = 'Write with a second pair of eyes.';
+export const HERO_HEADLINE = 'Human First AI.';
 
 export const HERO_SUBHEAD = `${APP_NAME} reviews your notes as you write them — catching shaky claims and wrong assumptions before anyone else reads them.`;
 
