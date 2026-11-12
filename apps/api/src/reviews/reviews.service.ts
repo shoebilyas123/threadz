@@ -12,7 +12,8 @@ import {
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
 import { ByoLlmService, type DecryptedByoConfig } from '../byo-llm/byo-llm.service.js';
-import { LlmService, type LlmCallResult } from '../llm/llm.service.js';
+import { LlmService } from '../llm/llm.service.js';
+import type { LlmCallResult } from '../llm/llm.types.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsageService } from '../usage/usage.service.js';
 import type {

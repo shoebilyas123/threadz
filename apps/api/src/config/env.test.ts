@@ -66,6 +66,50 @@ describe('loadEnv', () => {
     expect(env.BYO_ENCRYPTION_KEY).toBeUndefined();
   });
 
+  describe('Azure OpenAI', () => {
+    const azure = {
+      AZURE_OPENAI_ENDPOINT: 'https://threadz.openai.azure.com',
+      AZURE_OPENAI_API_KEY: 'key',
+      AZURE_OPENAI_DEPLOYMENT: 'review',
+    };
+
+    it('is unset by default and defaults the api version', () => {
+      const env = loadEnv(valid);
+      expect(env.AZURE_OPENAI_ENDPOINT).toBeUndefined();
+      expect(env.AZURE_OPENAI_API_VERSION).toBe('2024-10-21');
+    });
+
+    it('accepts endpoint, key and deployment together', () => {
+      const env = loadEnv({ ...valid, ...azure, AZURE_OPENAI_API_VERSION: '2025-01-01' });
+      expect(env.AZURE_OPENAI_DEPLOYMENT).toBe('review');
+      expect(env.AZURE_OPENAI_API_VERSION).toBe('2025-01-01');
+    });
+
+    it('treats empty strings, as docker compose passes unset vars, as unset', () => {
+      const env = loadEnv({
+        ...valid,
+        AZURE_OPENAI_ENDPOINT: '',
+        AZURE_OPENAI_API_KEY: '',
+        AZURE_OPENAI_DEPLOYMENT: '',
+        AZURE_OPENAI_API_VERSION: '',
+      });
+      expect(env.AZURE_OPENAI_ENDPOINT).toBeUndefined();
+      expect(env.AZURE_OPENAI_API_VERSION).toBe('2024-10-21');
+    });
+
+    it('rejects a partial configuration, naming the missing variables', () => {
+      expect(() => loadEnv({ ...valid, AZURE_OPENAI_API_KEY: 'key' })).toThrow(
+        /AZURE_OPENAI_ENDPOINT[\s\S]*AZURE_OPENAI_DEPLOYMENT/,
+      );
+    });
+
+    it('rejects a malformed endpoint', () => {
+      expect(() => loadEnv({ ...valid, ...azure, AZURE_OPENAI_ENDPOINT: 'nope' })).toThrow(
+        /AZURE_OPENAI_ENDPOINT/,
+      );
+    });
+  });
+
   it('disables BYO unless BYO_ENABLED is true', () => {
     expect(loadEnv(valid).BYO_ENABLED).toBe(false);
     expect(loadEnv({ ...valid, BYO_ENABLED: 'true' }).BYO_ENABLED).toBe(true);

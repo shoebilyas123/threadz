@@ -4,6 +4,7 @@ export interface ErrorBody {
   statusCode: number;
   error: string;
   message: string;
+  code?: string;
 }
 
 const PRISMA_STATUS: Record<string, HttpStatus> = {
@@ -31,15 +32,16 @@ function isPrismaKnownError(error: unknown): error is { code: string } {
 function fromHttpException(exception: HttpException): ErrorBody {
   const status = exception.getStatus();
   const response = exception.getResponse();
-  const message =
+  const { message = exception.message, code } =
     typeof response === 'string'
-      ? response
-      : ((response as { message?: string | string[] }).message ?? exception.message);
+      ? { message: response, code: undefined }
+      : (response as { message?: string | string[]; code?: unknown });
 
   return {
     statusCode: status,
     error: HttpStatus[status] ?? 'ERROR',
     message: Array.isArray(message) ? message.join(', ') : message,
+    ...(typeof code === 'string' ? { code } : {}),
   };
 }
 

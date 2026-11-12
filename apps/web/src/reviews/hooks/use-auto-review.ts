@@ -13,6 +13,8 @@ import { type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { createReview, reviewsKey } from '../api/reviews';
+import { REVIEW_ERROR_TOAST_ID } from '../constants/review-error';
+import { describeReviewError } from '../lib/review-error-message';
 import {
   addReviewAnchor,
   getReviewAnchorsState,
@@ -28,7 +30,7 @@ const EMPTY_RESULT_DURATION_MS = 4000;
  * Drives the Auto review loop: every interval, reviews the new text since the last checkpoint
  * (skipping when there isn't enough of it or a call is already in flight), highlights it while
  * waiting, then saves the anchor and advances the checkpoint on success. Pauses on a 402 from
- * the quota check rather than retrying.
+ * the quota check, or when the server has no review model configured, rather than retrying.
  * @param editor The note's editor instance, or null while it isn't mounted yet.
  * @param noteId The note being reviewed.
  * @param settings The user's review settings, or null while they're loading.
@@ -95,7 +97,12 @@ export function useAutoReview(
             action: { label: 'Upgrade', onClick: () => void navigate('/settings/billing') },
           });
         } else {
-          toast.error('Auto-review failed, will retry');
+          const { message, permanent } = describeReviewError(
+            error,
+            'Auto-review failed, will retry',
+          );
+          toast.error(message, { id: REVIEW_ERROR_TOAST_ID });
+          if (permanent) setPaused(true);
         }
       } finally {
         setPendingRange(editor, null);

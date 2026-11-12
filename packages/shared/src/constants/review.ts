@@ -12,6 +12,11 @@ export const REVIEW_KINDS = ['AUTO', 'MANUAL', 'ASK'] as const;
 
 export const REVIEW_SOURCES = ['BUILT_IN', 'BYO_CLOUD', 'BYO_LOCAL'] as const;
 
+export const REVIEW_ERROR_CODES = {
+  UNAVAILABLE: 'REVIEW_UNAVAILABLE',
+  NOT_CONFIGURED: 'REVIEW_NOT_CONFIGURED',
+} as const;
+
 export const REVIEW_INTERVAL_MIN_SEC = 5;
 export const REVIEW_INTERVAL_MAX_SEC = 600;
 export const REVIEW_INTERVAL_DEFAULT_SEC = 30;

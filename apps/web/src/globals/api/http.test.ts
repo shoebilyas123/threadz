@@ -50,6 +50,16 @@ describe('apiRequest', () => {
     expect((error as ApiError).message).toBe('That name is already taken');
   });
 
+  it('exposes the machine-readable error code when the server sends one', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(503, { message: 'Down', code: 'REVIEW_UNAVAILABLE' }),
+    );
+
+    const error = await apiRequest('/reviews').catch((caught: unknown) => caught);
+
+    expect((error as ApiError).code).toBe('REVIEW_UNAVAILABLE');
+  });
+
   it('refreshes once on 401 and replays the request', async () => {
     fetchMock
       .mockResolvedValueOnce(emptyResponse(401))

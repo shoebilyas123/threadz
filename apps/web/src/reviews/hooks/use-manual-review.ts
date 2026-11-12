@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { createLocalReview, createReview, reviewsKey } from '../api/reviews';
+import { REVIEW_ERROR_TOAST_ID } from '../constants/review-error';
+import { describeReviewError } from '../lib/review-error-message';
 import type {
   CreateAskInput,
   CreateLocalAskInput,
@@ -43,7 +45,8 @@ export function useManualReview(noteId: string) {
           action: { label: 'Upgrade', onClick: () => void navigate('/settings/billing') },
         });
       } else {
-        toast.error('Review failed, please try again');
+        const { message } = describeReviewError(error, 'Review failed, please try again');
+        toast.error(message, { id: REVIEW_ERROR_TOAST_ID });
       }
     },
   });

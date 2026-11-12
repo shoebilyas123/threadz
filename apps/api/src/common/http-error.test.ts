@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { toErrorBody } from './http-error.js';
 
@@ -15,6 +20,17 @@ describe('toErrorBody', () => {
   it('joins the message array a validation pipe produces', () => {
     const exception = new BadRequestException(['name is required', 'name is too long']);
     expect(toErrorBody(exception).message).toBe('name is required, name is too long');
+  });
+
+  it('passes through a string code carried by the exception response', () => {
+    const exception = new HttpException({ message: 'Down', code: 'SOME_CODE' }, 503);
+    expect(toErrorBody(exception)).toEqual({
+      statusCode: 503,
+      error: 'SERVICE_UNAVAILABLE',
+      message: 'Down',
+      code: 'SOME_CODE',
+    });
+    expect(toErrorBody(new NotFoundException('x'))).not.toHaveProperty('code');
   });
 
   it('maps known Prisma codes onto statuses', () => {

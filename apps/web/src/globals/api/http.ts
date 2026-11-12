@@ -2,6 +2,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -17,8 +18,11 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 }
 
 async function readError(response: Response): Promise<ApiError> {
-  const body = (await response.json().catch(() => null)) as { message?: string } | null;
-  return new ApiError(response.status, body?.message ?? 'Something went wrong');
+  const body = (await response.json().catch(() => null)) as {
+    message?: string;
+    code?: string;
+  } | null;
+  return new ApiError(response.status, body?.message ?? 'Something went wrong', body?.code);
 }
 
 function refreshSession(): Promise<boolean> {
