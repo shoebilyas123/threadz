@@ -21,7 +21,7 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
 
   RESEND_API_KEY: z.string().optional(),
-  RESEND_FROM: z.string().default(`${APP_NAME} <onboarding@resend.dev>`),
+  RESEND_FROM: z.string().default(`${APP_NAME} <hello@threadz.app>`),
   CONTACT_NOTIFY_EMAIL: z.email().default('shoebilyas432@gmail.com'),
 
   AZURE_STORAGE_CONNECTION_STRING: z.string().min(1),

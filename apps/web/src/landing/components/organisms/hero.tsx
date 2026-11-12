@@ -1,7 +1,12 @@
 import { APP_NAME } from '@brainstormer/shared';
 import { components } from '@/globals';
 import { motion, useReducedMotion } from 'motion/react';
-import { HERO_HEADLINE, HERO_SCROLL_HINT, HERO_SUBHEAD } from '../../constants/copy';
+import { Link } from 'react-router';
+import { CTA_SECONDARY, HERO_HEADLINE, HERO_NOTE, HERO_SUBHEAD } from '../../constants/copy';
+import { SECTION_IDS } from '../../constants/sections';
+import { useLandingCta } from '../../hooks/use-landing-cta';
+import { MockFrame } from './mock-frame';
+import { MockReview } from './mock-review';
 
 const riseIn = {
   hidden: { opacity: 0, y: 24, filter: 'blur(8px)' },
@@ -10,9 +15,10 @@ const riseIn = {
 
 export function Hero() {
   const reduceMotion = useReducedMotion();
+  const cta = useLandingCta();
 
   return (
-    <section className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 text-center">
+    <section className="relative flex flex-col items-center overflow-hidden px-4 pt-24 pb-16 text-center sm:pt-32 sm:pb-20">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10"
@@ -50,14 +56,28 @@ export function Hero() {
         >
           {HERO_SUBHEAD}
         </motion.p>
-        <motion.p
+        <motion.div
           variants={riseIn}
           transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-          className="text-muted-foreground mt-8 text-xs font-medium tracking-wide uppercase"
+          className="flex flex-col items-center gap-3"
         >
-          {HERO_SCROLL_HINT}
-        </motion.p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <components.Button asChild size="lg">
+              <Link to={cta.to}>{cta.label}</Link>
+            </components.Button>
+            <components.Button asChild size="lg" variant="outline">
+              <a href={`#${SECTION_IDS.workspace}`}>{CTA_SECONDARY}</a>
+            </components.Button>
+          </div>
+          <p className="text-muted-foreground text-xs">{HERO_NOTE}</p>
+        </motion.div>
       </motion.div>
+
+      <div className="mt-14 w-full max-w-5xl">
+        <MockFrame modeLabel="Auto" wordCount={154} unitsLeft={26}>
+          <MockReview />
+        </MockFrame>
+      </div>
     </section>
   );
 }

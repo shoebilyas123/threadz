@@ -43,6 +43,7 @@ services:
       dockerfile: infra/Dockerfile.caddy
       args:
         VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        VITE_PUBLIC_URL: https://${PUBLIC_DOMAIN}
     image: brainstormer-caddy-prod
     restart: unless-stopped
     environment:
