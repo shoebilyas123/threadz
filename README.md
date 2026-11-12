@@ -11,7 +11,7 @@ Version: **V0.0.1**
 | ----------- | ------------------------------------------------------- |
 | Web         | React 19 + Vite + Tailwind v4 + shadcn (dark, sky blue) |
 | API         | NestJS 12 (ESM) + Prisma + Postgres 17                  |
-| Model       | `claude-haiku-5-5`, or bring your own LLM               |
+| Model       | `claude-haiku-5-5`                                      |
 | Storage     | Azure Blob (Azurite locally)                            |
 | Tooling     | pnpm workspaces, TypeScript 7, oxlint + oxfmt, Vitest   |
 | Environment | Docker Compose for everything                           |

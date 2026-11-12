@@ -297,8 +297,10 @@ export class ReviewsService {
    * @param dto The anchored text, its kind, and the already-computed, schema-validated output.
    * @returns The saved review (null when a review found nothing) and the updated note summary.
    * @throws NotFoundException when the note does not exist.
+   * @throws ByoDisabledException when BYO is switched off.
    */
   async createLocal(userId: string, dto: CreateLocalReviewDto): Promise<CreateReviewResult> {
+    this.byoLlm.assertEnabled();
     await this.assertOwnedNote(userId, dto.noteId);
     const words = countWords(dto.text);
     const units = reviewUnits(words);

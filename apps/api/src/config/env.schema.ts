@@ -31,6 +31,12 @@ export const envSchema = z.object({
   // Unset locally disables built-in reviews with a clear 503, rather than failing to boot.
   ANTHROPIC_API_KEY: z.string().optional(),
 
+  // BYO LLM is temporarily disabled unless this is 'true'.
+  BYO_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+
   // Base64 32-byte key (`openssl rand -base64 32`) for AES-256-GCM. Unset disables BYO LLM
   // with a clear 503, rather than failing to boot.
   BYO_ENCRYPTION_KEY: z

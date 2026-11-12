@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
+import { ByoDisabledException } from '../byo-llm/byo-llm.errors.js';
 import { ByoLlmService } from '../byo-llm/byo-llm.service.js';
 import { LlmService } from '../llm/llm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -22,7 +23,10 @@ const prisma = {
 };
 const llm = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 const usage = { ensureQuota: vi.fn<() => unknown>(), record: vi.fn<() => unknown>() };
-const byoLlm = { getActiveDecrypted: vi.fn<() => unknown>() };
+const byoLlm = {
+  getActiveDecrypted: vi.fn<() => unknown>(),
+  assertEnabled: vi.fn<() => unknown>(),
+};
 const byoClient = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 
 const USER = 'user-1';
@@ -558,6 +562,16 @@ describe('ReviewsService.createLocal', () => {
     const service = await buildService();
 
     await expect(service.createLocal(USER, localAutoDto)).rejects.toThrow(NotFoundException);
+  });
+
+  it('rejects when BYO is disabled', async () => {
+    byoLlm.assertEnabled.mockImplementationOnce(() => {
+      throw new ByoDisabledException();
+    });
+    const service = await buildService();
+
+    await expect(service.createLocal(USER, localAutoDto)).rejects.toThrow(ByoDisabledException);
+    expect(prisma.review.create).not.toHaveBeenCalled();
   });
 
   it('never checks quota or calls either LLM client', async () => {
