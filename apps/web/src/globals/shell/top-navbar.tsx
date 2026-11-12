@@ -1,6 +1,7 @@
 import { Hooks as billingHooks } from '@/billing';
 import { components as notesComponents } from '@/notes';
 import { Hooks as reviewHooks, components as reviewComponents } from '@/reviews';
+import { Mail } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useActiveEditor } from '../hooks/use-active-editor';
 import { BetaRibbon } from '../components/molecules/beta-ribbon';
@@ -54,6 +55,14 @@ export function TopNavbar() {
       </div>
 
       <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Contact us"
+          onClick={() => void navigate('/contact')}
+        >
+          <Mail />
+        </Button>
         <ThemeToggle />
         <UserMenu />
       </div>

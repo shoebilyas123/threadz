@@ -25,11 +25,15 @@ export class AuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = request.cookies?.[ACCESS_COOKIE] as string | undefined;
     const userId = token ? this.sessions.verifyAccessToken(token) : null;
+
+    if (isPublic) {
+      if (userId) request.userId = userId;
+      return true;
+    }
 
     if (!userId) throw new UnauthorizedException('Not signed in');
 

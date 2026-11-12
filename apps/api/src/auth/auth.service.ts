@@ -3,6 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { OAuth2Client } from 'google-auth-library';
 import { ENV } from '../config/env.js';
 import type { Env } from '../config/env.schema.js';
+import { OtpPurpose } from '../generated/prisma/client.js';
 import { MailService } from '../mail/mail.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OtpService } from './otp.service.js';
@@ -31,7 +32,7 @@ export class AuthService {
    * @param email Normalised email address.
    */
   async requestOtp(email: string): Promise<void> {
-    const code = await this.otp.issue(email);
+    const code = await this.otp.issue(email, OtpPurpose.LOGIN);
     await this.mail.sendOtp(email, code);
   }
 
@@ -42,7 +43,7 @@ export class AuthService {
    * @returns The signed-in user's id.
    */
   async verifyOtp(email: string, code: string): Promise<string> {
-    await this.otp.consume(email, code);
+    await this.otp.consume(email, OtpPurpose.LOGIN, code);
     const user = await this.prisma.user.upsert({
       where: { email },
       create: { email },

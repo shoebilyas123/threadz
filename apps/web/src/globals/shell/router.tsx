@@ -5,6 +5,7 @@ import { NotFound } from './not-found';
 import { RequireAuth, RequireGuest } from './route-guards';
 
 const LandingPage = lazy(() => import('@/landing/pages/landing'));
+const ContactPage = lazy(() => import('@/contact/pages/contact'));
 const LoginPage = lazy(() => import('@/auth/pages/login'));
 const VerifyOtpPage = lazy(() => import('@/auth/pages/verify-otp'));
 const AccountSetupPage = lazy(() => import('@/auth/pages/account-setup'));
@@ -45,6 +46,7 @@ const appRoutes: RouteObject[] = [
 
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
+  { path: '/contact', element: <ContactPage /> },
   ...appRoutes,
   { path: '*', element: <NotFound /> },
 ]);

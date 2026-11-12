@@ -13,6 +13,7 @@ import { MockEditorDemo } from '../components/organisms/mock-editor-demo';
 import { MockFrame } from '../components/organisms/mock-frame';
 import { MockReview } from '../components/organisms/mock-review';
 import { MockWorkspace } from '../components/organisms/mock-workspace';
+import { Link } from 'react-router';
 
 export default function LandingPage() {
   return (
@@ -38,6 +39,15 @@ export default function LandingPage() {
       </FeatureSection>
 
       <ComingSoonBanner />
+
+      <footer className="pb-10 text-center">
+        <Link
+          to="/contact"
+          className="text-muted-foreground hover:text-foreground text-sm underline"
+        >
+          Contact us
+        </Link>
+      </footer>
     </main>
   );
 }

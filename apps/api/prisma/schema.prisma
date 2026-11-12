@@ -62,6 +62,18 @@ enum PaymentStatus {
   FAILED
 }
 
+enum OtpPurpose {
+  LOGIN
+  CONTACT
+}
+
+enum ContactCategory {
+  BUG
+  BILLING
+  FEEDBACK
+  OTHER
+}
+
 model User {
   id           String    @id @default(uuid(7)) @db.Uuid
   email        String    @unique
@@ -90,21 +102,33 @@ model User {
 }
 
 model OtpCode {
-  id         String    @id @default(uuid(7)) @db.Uuid
+  id         String     @id @default(uuid(7)) @db.Uuid
   email      String
+  purpose    OtpPurpose @default(LOGIN)
   codeHash   String
   expiresAt  DateTime
-  attempts   Int       @default(0)
+  attempts   Int        @default(0)
   consumedAt DateTime?
-  createdAt  DateTime  @default(now())
+  createdAt  DateTime   @default(now())
 
-  @@index([email, createdAt])
+  @@index([email, purpose, createdAt])
 }
 
 model WaitlistSignup {
   id        String   @id @default(uuid(7)) @db.Uuid
   email     String   @unique
   createdAt DateTime @default(now())
+}
+
+model ContactMessage {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  name      String
+  email     String
+  category  ContactCategory
+  message   String
+  createdAt DateTime        @default(now())
+
+  @@index([email, createdAt])
 }
 
 model RefreshToken {

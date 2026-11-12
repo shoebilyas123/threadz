@@ -43,8 +43,10 @@ export {
 export { Input } from './input';
 export { Label } from './label';
 export { Logo } from './logo';
+export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 export { Separator } from './separator';
 export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './sheet';
 export { Skeleton } from './skeleton';
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table';
+export { Textarea } from './textarea';
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';

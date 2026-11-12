@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ENV } from '../config/env.js';
 import type { Env } from '../config/env.schema.js';
+import type { OtpPurpose } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   OTP_DIGITS,
@@ -17,19 +18,21 @@ export class OtpService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  private fingerprint(email: string, code: string): string {
-    return hashSecret(this.env.OTP_PEPPER, `${email}:${code}`);
+  private fingerprint(email: string, purpose: OtpPurpose, code: string): string {
+    return hashSecret(this.env.OTP_PEPPER, `${purpose}:${email}:${code}`);
   }
 
   /**
-   * Issues a fresh code for an email, retiring any code still outstanding.
+   * Issues a fresh code for an email and purpose, retiring any code of that purpose still
+   * outstanding. A pending code for a different purpose on the same email is left untouched.
    * @param email Normalised email address.
+   * @param purpose What the code is being issued for.
    * @returns The plaintext code, to be delivered out of band.
    * @throws HttpException 429 while the resend cooldown is active.
    */
-  async issue(email: string): Promise<string> {
+  async issue(email: string, purpose: OtpPurpose): Promise<string> {
     const latest = await this.prisma.otpCode.findFirst({
-      where: { email, consumedAt: null },
+      where: { email, purpose, consumedAt: null },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -48,13 +51,14 @@ export class OtpService {
 
     await this.prisma.$transaction([
       this.prisma.otpCode.updateMany({
-        where: { email, consumedAt: null },
+        where: { email, purpose, consumedAt: null },
         data: { consumedAt: new Date() },
       }),
       this.prisma.otpCode.create({
         data: {
           email,
-          codeHash: this.fingerprint(email, code),
+          purpose,
+          codeHash: this.fingerprint(email, purpose, code),
           expiresAt: new Date(Date.now() + OTP_TTL_SECONDS * 1000),
         },
       }),
@@ -64,14 +68,15 @@ export class OtpService {
   }
 
   /**
-   * Checks a submitted code and consumes it on success.
+   * Checks a submitted code for a purpose and consumes it on success.
    * @param email Normalised email address.
+   * @param purpose What the code was issued for.
    * @param code The code the user typed.
    * @throws BadRequestException when the code is missing, expired, exhausted or wrong.
    */
-  async consume(email: string, code: string): Promise<void> {
+  async consume(email: string, purpose: OtpPurpose, code: string): Promise<void> {
     const record = await this.prisma.otpCode.findFirst({
-      where: { email, consumedAt: null },
+      where: { email, purpose, consumedAt: null },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -87,7 +92,7 @@ export class OtpService {
       throw new BadRequestException('Too many wrong attempts, ask for a new code');
     }
 
-    if (!digestsMatch(record.codeHash, this.fingerprint(email, code))) {
+    if (!digestsMatch(record.codeHash, this.fingerprint(email, purpose, code))) {
       await this.prisma.otpCode.update({
         where: { id: record.id },
         data: { attempts: { increment: 1 } },

@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { ByoLlmModule } from './byo-llm/byo-llm.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { ContactModule } from './contact/contact.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { ENV } from './config/env.js';
 import type { Env } from './config/env.schema.js';
@@ -43,6 +44,7 @@ import { WorkspaceModule } from './workspace/workspace.module.js';
     BillingModule,
     ReviewsModule,
     WaitlistModule,
+    ContactModule,
     HealthModule,
   ],
   providers: [

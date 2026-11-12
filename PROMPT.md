@@ -1,7 +1,7 @@
 # Code Guidelines
 
 - Read UI-Guidelines.md for codebase structure and follow it strictly. There must not be any deviation from it.
-- Don't add unnecessary optimizations. Follow the KISS principle: Keep It Simple Stupid
+- Don't add unnecessary optimizations unless needed. Ask me for it first before deciding.
 - Follow the existing code conventions and good practices
 - Don't duplicate variables or functions unless needed and make use of the shared UI, types and interfaces where possible
 - Use native JS/TS functions as much as possible instead of re-writing logic from scratch specially with math and string manipulations.
