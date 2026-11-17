@@ -44,19 +44,25 @@ export function UpgradeDialog({ open, onOpenChange, unitsNeeded, unitsLeft }: Up
         </components.DialogHeader>
 
         {!isPaid && pricing.data ? (
-          <PlanPicker
-            value={billingInterval}
-            onChange={setBillingInterval}
-            prices={pricing.data.prices}
-            currency={pricing.data.currency}
-          />
+          pricing.data.subscribable ? (
+            <PlanPicker
+              value={billingInterval}
+              onChange={setBillingInterval}
+              prices={pricing.data.prices}
+              currency={pricing.data.currency}
+            />
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              International payments are coming soon. Check back shortly to subscribe.
+            </p>
+          )
         ) : null}
 
         <components.DialogFooter>
           <components.Button variant="outline" onClick={() => onOpenChange(false)}>
             {isPaid ? 'Close' : 'Not now'}
           </components.Button>
-          {isPaid ? null : (
+          {isPaid || !pricing.data?.subscribable ? null : (
             <components.Button
               disabled={subscribe.isPending || !pricing.data}
               onClick={subscribeNow}

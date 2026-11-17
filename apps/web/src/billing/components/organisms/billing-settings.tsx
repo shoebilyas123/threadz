@@ -81,7 +81,7 @@ export function BillingSettings() {
               {cancel.isPending ? 'Cancelling…' : 'Cancel subscription'}
             </components.Button>
           )
-        ) : (
+        ) : pricing.data.subscribable ? (
           <>
             <PlanPicker
               value={billingInterval}
@@ -98,6 +98,10 @@ export function BillingSettings() {
               {subscribe.isPending ? 'Starting checkout…' : 'Subscribe'}
             </components.Button>
           </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            International payments are coming soon. Check back shortly to subscribe.
+          </p>
         )}
 
         <div className="space-y-3 pt-2">

@@ -55,6 +55,7 @@ export function fetchBillingHistory(): Promise<SubscriptionHistoryEntry[]> {
 export interface PricingSummary {
   currency: Currency;
   prices: Record<SubscriptionInterval, number>;
+  subscribable: boolean;
 }
 
 export const pricingKey = ['billing', 'pricing'] as const;

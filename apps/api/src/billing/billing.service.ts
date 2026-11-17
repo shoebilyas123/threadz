@@ -1,4 +1,9 @@
-import { PRICES, type Currency, type SubscriptionInterval } from '@brainstormer/shared';
+import {
+  PRICES,
+  SUBSCRIPTION_INTERVALS,
+  type Currency,
+  type SubscriptionInterval,
+} from '@brainstormer/shared';
 import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ENV } from '../config/env.js';
 import type { Env } from '../config/env.schema.js';
@@ -8,6 +13,7 @@ import type { ConfirmPaymentDto } from './billing.dto.js';
 import { toCurrency } from './currency.js';
 import {
   BillingNotConfiguredException,
+  CurrencyNotSupportedException,
   InvalidPaymentSignatureException,
   UnknownSubscriptionException,
 } from './billing.errors.js';
@@ -63,6 +69,7 @@ export interface ConfirmPaymentResult {
 export interface PricingSummary {
   currency: Currency;
   prices: Record<SubscriptionInterval, number>;
+  subscribable: boolean;
 }
 
 export interface SubscriptionHistoryEntry {
@@ -101,6 +108,18 @@ export class BillingService {
   }
 
   /**
+   * Whether a currency has a plan configured for every billing interval, i.e. can actually be
+   * subscribed to.
+   * @param currency The currency to check.
+   * @returns True if every interval has a Razorpay plan ID set.
+   */
+  private isCurrencySubscribable(currency: Currency): boolean {
+    return SUBSCRIPTION_INTERVALS.every(
+      (interval) => !!this.env[`RAZORPAY_PLAN_${currency}_${interval}` as const],
+    );
+  }
+
+  /**
    * Finds the user's current (non-terminal) subscription row, if any - the most recently
    * created one that hasn't reached a terminal status. A user can have many historical rows,
    * but at most one current one.
@@ -129,6 +148,9 @@ export class BillingService {
     params: { interval: SubscriptionInterval; currency: Currency },
   ): Promise<CreateSubscriptionResult> {
     const creds = this.credentials();
+    if (!this.isCurrencySubscribable(params.currency)) {
+      throw new CurrencyNotSupportedException();
+    }
 
     const existing = await this.currentSubscription(userId);
     if (existing) {
@@ -160,7 +182,11 @@ export class BillingService {
    * @returns The currency and its monthly/yearly amounts, in the smallest unit.
    */
   getPricing(currency: Currency): PricingSummary {
-    return { currency, prices: PRICES[currency] };
+    return {
+      currency,
+      prices: PRICES[currency],
+      subscribable: this.isCurrencySubscribable(currency),
+    };
   }
 
   /**

@@ -23,3 +23,9 @@ export class UnknownSubscriptionException extends HttpException {
     super('No matching subscription found for this payment', HttpStatus.NOT_FOUND);
   }
 }
+
+export class CurrencyNotSupportedException extends HttpException {
+  constructor() {
+    super('International payments are coming soon', HttpStatus.NOT_IMPLEMENTED);
+  }
+}

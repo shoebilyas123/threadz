@@ -7,6 +7,7 @@ import type { Env } from '../config/env.schema.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   BillingNotConfiguredException,
+  CurrencyNotSupportedException,
   InvalidPaymentSignatureException,
   UnknownSubscriptionException,
 } from './billing.errors.js';
@@ -174,6 +175,19 @@ describe('BillingService.createSubscription', () => {
       { planId: 'plan_usd_monthly', totalCount: 120 },
     );
   });
+
+  it('throws when the currency has no plan configured for every interval', async () => {
+    const service = await buildService({
+      ...env,
+      RAZORPAY_PLAN_USD_MONTHLY: undefined,
+      RAZORPAY_PLAN_USD_YEARLY: undefined,
+    });
+
+    await expect(
+      service.createSubscription(USER, { interval: 'MONTHLY', currency: 'USD' }),
+    ).rejects.toThrow(CurrencyNotSupportedException);
+    expect(createRazorpaySubscription).not.toHaveBeenCalled();
+  });
 });
 
 describe('BillingService.getPricing', () => {
@@ -183,11 +197,20 @@ describe('BillingService.getPricing', () => {
     expect(service.getPricing('INR')).toEqual({
       currency: 'INR',
       prices: { MONTHLY: 19900, YEARLY: 179900 },
+      subscribable: true,
     });
     expect(service.getPricing('USD')).toEqual({
       currency: 'USD',
       prices: { MONTHLY: 500, YEARLY: 4800 },
+      subscribable: true,
     });
+  });
+
+  it('marks a currency unsubscribable when any of its plan ids is missing', async () => {
+    const service = await buildService({ ...env, RAZORPAY_PLAN_USD_YEARLY: undefined });
+
+    expect(service.getPricing('USD').subscribable).toBe(false);
+    expect(service.getPricing('INR').subscribable).toBe(true);
   });
 });
 
