@@ -58,12 +58,15 @@ export const envSchema = z
 
     // Base64 32-byte key (`openssl rand -base64 32`) for AES-256-GCM. Unset disables BYO LLM
     // with a clear 503, rather than failing to boot.
-    BYO_ENCRYPTION_KEY: z
-      .string()
-      .refine((value) => Buffer.from(value, 'base64').length === 32, {
-        message: 'BYO_ENCRYPTION_KEY must decode to exactly 32 bytes of base64',
-      })
-      .optional(),
+    BYO_ENCRYPTION_KEY: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((value) => Buffer.from(value, 'base64').length === 32, {
+          message: 'BYO_ENCRYPTION_KEY must decode to exactly 32 bytes of base64',
+        })
+        .optional(),
+    ),
 
     // Unset locally disables billing with a clear 503, rather than failing to boot.
     RAZORPAY_KEY_ID: z.string().optional(),

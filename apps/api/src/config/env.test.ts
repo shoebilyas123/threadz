@@ -125,4 +125,8 @@ describe('loadEnv', () => {
       loadEnv({ ...valid, BYO_ENCRYPTION_KEY: Buffer.alloc(16).toString('base64') }),
     ).toThrow(/BYO_ENCRYPTION_KEY/);
   });
+
+  it('treats an empty BYO_ENCRYPTION_KEY as unset, matching how compose passes unset vars', () => {
+    expect(loadEnv({ ...valid, BYO_ENCRYPTION_KEY: '' }).BYO_ENCRYPTION_KEY).toBeUndefined();
+  });
 });
