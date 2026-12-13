@@ -21,6 +21,10 @@ ARG VITE_LANDING_ONLY
 ENV VITE_LANDING_ONLY=${VITE_LANDING_ONLY}
 RUN pnpm --filter @brainstormer/web build
 
+FROM caddy:2-alpine AS landing
+COPY infra/Caddyfile.landing /etc/caddy/Caddyfile
+COPY --from=builder /app/apps/web/dist /srv/web
+
 FROM caddy:2-alpine
 COPY infra/Caddyfile /etc/caddy/Caddyfile
 COPY --from=builder /app/apps/web/dist /srv/web
