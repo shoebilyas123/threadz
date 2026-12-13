@@ -1,154 +1,166 @@
-# Brainstormer
+# Threadz
 
-An AI that thinks with you. Brainstormer reviews your notes while you write them and adds fact
-checks, misleading statements, wrong assumptions and suggestions as comments beside the text.
+[![CI](https://github.com/shoebilyas123/threadz/actions/workflows/ci.yml/badge.svg)](https://github.com/shoebilyas123/threadz/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+![React 19](https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white)
+![NestJS 12](https://img.shields.io/badge/NestJS-12-e0234e?logo=nestjs&logoColor=white)
+![Postgres 17](https://img.shields.io/badge/Postgres-17-4169e1?logo=postgresql&logoColor=white)
 
-Version: **V0.0.1**
+**An AI that thinks with you.** Threadz reviews your notes while you write them and flags shaky
+facts, misleading statements and wrong assumptions as comments beside the text.
 
-## Stack
+Open source, self-hosted, and you choose the model. See it in action at
+[threadz.app](https://threadz.app).
 
-| Part        | Choice                                                  |
-| ----------- | ------------------------------------------------------- |
-| Web         | React 19 + Vite + Tailwind v4 + shadcn (dark, sky blue) |
-| API         | NestJS 12 (ESM) + Prisma + Postgres 17                  |
-| Model       | `claude-haiku-5-5`                                      |
-| Storage     | Azure Blob (Azurite locally)                            |
-| Tooling     | pnpm workspaces, TypeScript 7, oxlint + oxfmt, Vitest   |
-| Environment | Docker Compose for everything                           |
+## Features
 
-## Requirements
+- **Auto review.** Pause while writing and the new text is checked. Only what changed is reviewed,
+  with earlier content used as context so findings are not repeated.
+- **Manual review and Ask AI.** Select a passage, then ask for a review or ask a question about it.
+- **Comments in the margins.** Findings sit beside your note, connected to the text they refer to,
+  and follow it as you edit.
+- **Workspace.** Nested folders, notes, search, images and recently used files.
+- **Bring your own model.** OpenAI-compatible, Anthropic, or a local model. See
+  [Models](#models).
+- **Sign-in your way.** Email codes out of the box, Google sign-in if you add a client id.
 
-- Node 24 (`nvm use`) — only for git hooks and editor tooling
-- pnpm 10
-- Docker
+## Quickstart
 
-## Getting started
+You need [Docker](https://docs.docker.com/get-docker/). For git hooks and editor tooling you also
+need Node 24 and pnpm 10.
 
 ```sh
+git clone https://github.com/shoebilyas123/threadz.git
+cd threadz
 cp .env.example .env
-printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\n' \
-  "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" >> .env
-pnpm install          # host tooling + git hooks
-docker compose up     # postgres, azurite, api, web
+printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\nBYO_ENCRYPTION_KEY=%s\n' \
+  "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" \
+  "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" >> .env
+docker compose up
 ```
 
-`.env` is gitignored and optional — compose has a working default for every value, so the
-stack runs before you fill anything in. It holds the values you _can_ change: secrets, the
-Google client id, the Resend key and a few overrides. Infrastructure values such as
-`DATABASE_URL` and the Azurite connection string live in `docker-compose.yml`, because they
-must match the compose network; setting them in `.env` would have no effect.
-
-Without your own secrets the API runs on shared placeholders. That is fine locally, and the
-API refuses to start on a placeholder when `NODE_ENV=production`.
-
-- Web: http://localhost:5173
-- API: http://localhost:5173/api/health (proxied) or http://localhost:3001/api/health
-
-## Checks
+Open <http://localhost:5173> and sign in with your email. Without an email provider the code is
+printed in the API log:
 
 ```sh
-pnpm check:all        # format, lint, typecheck, architecture
-pnpm test             # every workspace
+docker compose logs api | grep OTP
 ```
 
-## Signing in
+Then pick a model: set one for everyone in `.env`, or add your own under
+**account menu → LLM settings**.
 
-Email codes work out of the box: with no `RESEND_API_KEY` set, the API logs the code instead of
-sending it, so grab it from `docker compose logs api`.
+## Models
 
-**Google sign-in is off until you add a client id.** Create one in the
-[Google Cloud console](https://console.cloud.google.com/apis/credentials) under
-_Credentials → Create credentials → OAuth client ID_:
+Reviews need a model. There are two ways to provide one, and you can use both.
 
-- Application type: **Web application**
-- Authorised JavaScript origins: `http://localhost:5173` (add your production origin later)
-- No redirect URI is needed — the button uses Google Identity Services, not a redirect flow
+### Built-in model (server-wide)
 
-Put the id in `.env` at the repo root **once**:
+Set in `.env`, used by everyone who has not configured their own.
+
+| Provider     | Variables                                                                     |
+| ------------ | ----------------------------------------------------------------------------- |
+| Azure OpenAI | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`    |
+| Anthropic    | `ANTHROPIC_API_KEY` (also the fallback when Azure OpenAI is unset or failing) |
+
+### Bring your own (per user)
+
+Configure it under **LLM settings** in the app.
+
+- **Cloud providers** (OpenAI-compatible or Anthropic) are called by the server. The URL must be
+  public HTTPS. API keys are stored encrypted with AES-256-GCM, which needs `BYO_ENCRYPTION_KEY`.
+- **Local models** (Ollama, LM Studio; OpenAI-compatible only) are called **by your browser**, so
+  the server never needs to reach your machine. Use a `localhost` or LAN address, for example
+  `http://localhost:11434/v1`.
+
+The local server has to allow requests from your Threadz origin. For Ollama:
 
 ```sh
-GOOGLE_CLIENT_ID=123456789-abcdef.apps.googleusercontent.com
+OLLAMA_ORIGINS=http://localhost:5173 ollama serve
 ```
 
-Compose passes it to the API as `GOOGLE_CLIENT_ID` (used to verify the token) and to the web app
-as `VITE_GOOGLE_CLIENT_ID` (used to draw the button), so one entry covers both. Run
-`docker compose up -d` to pick it up. Leave it empty and the Google button simply does not render.
+If Threadz is served over HTTPS, browsers generally block plain `http://` addresses elsewhere on
+your LAN. `localhost` is the reliable choice.
 
-## Database
+## Configuration
 
-Prisma 7 keeps the connection URL in `apps/api/prisma.config.ts`, not in the schema, and the
-client talks to Postgres through the `pg` driver adapter. The generated client is written to
-`apps/api/src/generated/` and is not committed — `pnpm --filter @brainstormer/api generate`
-recreates it, and `build`, `dev`, `typecheck` and `test` run it for you.
+`.env.example` documents every variable.
 
-```sh
-pnpm --filter @brainstormer/api migrate        # create and apply a migration
-pnpm --filter @brainstormer/api studio         # browse the data
-```
+| Variable                                                | Required      | Purpose                                             |
+| ------------------------------------------------------- | ------------- | --------------------------------------------------- |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_PEPPER` | In production | Signing and hashing secrets, 32+ characters         |
+| `BYO_ENCRYPTION_KEY`                                    | For BYO keys  | Encrypts users' API keys: `openssl rand -base64 32` |
+| `ANTHROPIC_API_KEY` / `AZURE_OPENAI_*`                  | No            | Built-in review model                               |
+| `RESEND_API_KEY`, `RESEND_FROM`                         | No            | Email delivery via [Resend](https://resend.com)     |
+| `CONTACT_NOTIFY_EMAIL`                                  | Recommended   | Where contact-form messages go. Set it to your own  |
+| `GOOGLE_CLIENT_ID`                                      | No            | Enables Google sign-in                              |
 
-Folder and note names are unique among siblings regardless of case. Prisma's schema language
-cannot express that, so the initial migration adds three functional indexes by hand; keep them
-in mind when editing migrations.
+For Google sign-in, create an OAuth client of type **Web application** in the
+[Google Cloud console](https://console.cloud.google.com/apis/credentials) and add your origin
+(for local use, `http://localhost:5173`) to the authorised JavaScript origins. No redirect URI is
+needed.
 
-`pnpm check:arch` enforces [UI-Guidelines.md](./UI-Guidelines.md) on `apps/web/src`: folder
-placement, hook location, export rules, file size, import cycles and module boundaries. Both
-checkers are proven against planted violations in `apps/web/scripts/__fixtures__/` by tests that
-run in CI.
+## Production
 
-## Production deployment (Azure VM)
+`docker-compose.prod.yml` runs the API and a [Caddy](https://caddyserver.com) container that
+serves the web app, proxies `/api/*` and obtains a TLS certificate.
 
-Everything runs through `docker-compose.prod.yml`: the API and a Caddy container (serves the
-web build, reverse-proxies `/api/*` to the API same-origin, and terminates TLS itself via
-Let's Encrypt). Caddy publishes 80/443 directly — the VM's own public IP is the ingress, no
-tunnel in front of it.
+You need:
 
-The database and file storage are **not** containers here — prod talks to a real
-**Azure Database for PostgreSQL Flexible Server** and a real **Azure Storage Account**
-(`DATABASE_URL` / `AZURE_STORAGE_CONNECTION_STRING` in `.env.production`), with the VM's
-static public IP allow-listed in the Postgres server's firewall rules. (Dev still uses the
-local Postgres and Azurite containers from `docker-compose.yml` — nothing there changes.)
-
-Provisioning the VM, Postgres server and Storage Account themselves (region, SKU, firewall
-rules, DNS) is an Azure-portal/CLI process outside this repo — see the deployment doc for the
-full walkthrough.
-
-**One-time setup, on the VM:**
-
-```sh
-curl -fsSL https://get.docker.com | sh   # Docker + compose plugin
-# add a swapfile — small VMs can OOM building the web app otherwise
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
-sudo mkswap /swapfile && sudo swapon /swapfile
-git clone <this-repo-url> && cd brainstormer
-```
+- a Linux host with Docker and ports 80 and 443 open
+- a domain whose DNS A record points at it
+- a Postgres 17 database
+- an Azure Blob Storage account for uploaded files
 
 ```sh
 cp .env.production.example .env.production
-# fill in WEB_ORIGIN, PUBLIC_DOMAIN, DATABASE_URL, AZURE_STORAGE_CONNECTION_STRING,
-# and the three secrets:
-printf 'JWT_ACCESS_SECRET=%s\nJWT_REFRESH_SECRET=%s\nOTP_PEPPER=%s\n' \
-  "$(openssl rand -base64 32)" "$(openssl rand -base64 32)" "$(openssl rand -base64 32)"
-```
-
-Make sure the domain's DNS A record points at the VM's static public IP before the first
-deploy — Caddy's certificate request needs it to resolve.
-
-**Start/update:**
-
-```sh
+# fill in the values, then:
 docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
 ```
 
-Migrations run automatically on API container startup (`prisma migrate deploy` before
-`node dist/main.js`). To redeploy after a `git pull`, just re-run the same command.
+Migrations run when the API starts, so updating is `git pull` followed by the same command. On a
+small VM, add swap before building.
 
-`.env.production` is gitignored and must never be committed — only `.env.production.example`
-(the template) is tracked.
+> **Upgrading an existing install:** the migration that removed billing permanently drops the
+> subscription, payment, usage and waitlist tables. Back up first if you need that data.
 
-## Layout
+## Development
+
+| Part        | Choice                                             |
+| ----------- | -------------------------------------------------- |
+| Web         | React 19, Vite, Tailwind v4, shadcn                |
+| API         | NestJS 12 (ESM), Prisma, Postgres 17               |
+| Storage     | Azure Blob (Azurite locally)                       |
+| Tooling     | pnpm workspaces, TypeScript, oxlint, oxfmt, Vitest |
+| Environment | Docker Compose                                     |
 
 ```
-apps/api        NestJS API
-apps/web        React web app (see UI-Guidelines.md for its structure)
-packages/shared Types, constants and pure helpers shared by both
+apps/api          NestJS API
+apps/web          React web app (structure: UI-Guidelines.md)
+packages/shared   Types, constants and pure helpers used by both
+infra             Caddy config and production web image
 ```
+
+```sh
+pnpm install      # host tooling and git hooks
+pnpm check:all    # format, lint, typecheck, architecture
+pnpm test         # every workspace
+```
+
+```sh
+pnpm --filter @brainstormer/api migrate   # create and apply a migration
+pnpm --filter @brainstormer/api studio    # browse the data
+```
+
+Folder and note names are unique among siblings regardless of case. Prisma cannot express that, so
+the initial migration adds functional indexes by hand; keep them in mind when editing migrations.
+
+The `@brainstormer/*` package scope is the project's former name and is internal only.
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](./CONTRIBUTING.md). Report
+security problems privately, as described in [SECURITY.md](./SECURITY.md).
+
+## License
+
+[MIT](./LICENSE) © 2026 Shoeb Ilyas

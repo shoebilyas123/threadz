@@ -50,14 +50,8 @@ export const envSchema = z
     // Unset locally disables built-in reviews with a clear 503, rather than failing to boot.
     ANTHROPIC_API_KEY: z.string().optional(),
 
-    // BYO LLM is temporarily disabled unless this is 'true'.
-    BYO_ENABLED: z
-      .enum(['true', 'false'])
-      .default('false')
-      .transform((value) => value === 'true'),
-
-    // Base64 32-byte key (`openssl rand -base64 32`) for AES-256-GCM. Unset disables BYO LLM
-    // with a clear 503, rather than failing to boot.
+    // Base64 32-byte key (`openssl rand -base64 32`) for AES-256-GCM. Unset disables saving BYO
+    // API keys with a clear 503, rather than failing to boot.
     BYO_ENCRYPTION_KEY: z.preprocess(
       emptyToUndefined,
       z
@@ -67,16 +61,6 @@ export const envSchema = z
         })
         .optional(),
     ),
-
-    // Unset locally disables billing with a clear 503, rather than failing to boot.
-    RAZORPAY_KEY_ID: z.string().optional(),
-    RAZORPAY_KEY_SECRET: z.string().optional(),
-    RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
-    RAZORPAY_PLAN_INR_MONTHLY: z.string().optional(),
-    RAZORPAY_PLAN_INR_YEARLY: z.string().optional(),
-    RAZORPAY_PLAN_USD_MONTHLY: z.string().optional(),
-    RAZORPAY_PLAN_USD_YEARLY: z.string().optional(),
-    BILLING_FALLBACK_COUNTRY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     const set = AZURE_OPENAI_REQUIRED_KEYS.filter((key) => env[key] !== undefined);

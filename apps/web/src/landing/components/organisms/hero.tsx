@@ -1,10 +1,10 @@
 import { APP_NAME } from '@brainstormer/shared';
 import { components } from '@/globals';
 import { motion, useReducedMotion } from 'motion/react';
-import { Link } from 'react-router';
 import { CTA_SECONDARY, HERO_HEADLINE, HERO_NOTE, HERO_SUBHEAD } from '../../constants/copy';
 import { SECTION_IDS } from '../../constants/sections';
 import { useLandingCta } from '../../hooks/use-landing-cta';
+import { CtaLink } from '../molecules/cta-link';
 import { MockFrame } from './mock-frame';
 import { MockReview } from './mock-review';
 
@@ -63,7 +63,9 @@ export function Hero() {
         >
           <div className="flex flex-wrap items-center justify-center gap-3">
             <components.Button asChild size="lg">
-              <Link to={cta.to}>{cta.label}</Link>
+              <CtaLink href={cta.href} external={cta.external}>
+                {cta.label}
+              </CtaLink>
             </components.Button>
             <components.Button asChild size="lg" variant="outline">
               <a href={`#${SECTION_IDS.workspace}`}>{CTA_SECONDARY}</a>
@@ -74,7 +76,7 @@ export function Hero() {
       </motion.div>
 
       <div className="mt-14 w-full max-w-5xl">
-        <MockFrame modeLabel="Auto" wordCount={154} unitsLeft={26}>
+        <MockFrame modeLabel="Auto" wordCount={154}>
           <MockReview />
         </MockFrame>
       </div>

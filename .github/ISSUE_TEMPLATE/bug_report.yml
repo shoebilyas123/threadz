@@ -1,0 +1,23 @@
+name: Bug report
+description: Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: Commit hash or date you pulled.
+  - type: dropdown
+    attributes:
+      label: Model
+      options: [Built-in Azure OpenAI, Built-in Anthropic, BYO cloud, BYO local, Not related]
+  - type: textarea
+    attributes:
+      label: Logs
+      description: Relevant API or browser console output. Remove keys, codes and email addresses.
+      render: shell

@@ -1,9 +1,10 @@
+import { GITHUB_ISSUES_URL } from '@brainstormer/shared';
 import { components } from '@/globals';
-import { Link } from 'react-router';
-import { CTA_BODY, CTA_CONTACT, CTA_HEADLINE, HERO_NOTE } from '../../constants/copy';
+import { CTA_BODY, CTA_HEADLINE, CTA_ISSUE, HERO_NOTE } from '../../constants/copy';
 import { useLandingCta } from '../../hooks/use-landing-cta';
+import { CtaLink } from '../molecules/cta-link';
 
-/** The closing section: a sign-up call to action with a secondary link to the contact page. */
+/** The closing section: the primary call to action with a secondary link to GitHub issues. */
 export function CtaSection() {
   const cta = useLandingCta();
 
@@ -13,10 +14,12 @@ export function CtaSection() {
       <p className="text-muted-foreground max-w-md text-base">{CTA_BODY}</p>
       <div className="flex flex-wrap items-center justify-center gap-3">
         <components.Button asChild size="lg">
-          <Link to={cta.to}>{cta.label}</Link>
+          <CtaLink href={cta.href} external={cta.external}>
+            {cta.label}
+          </CtaLink>
         </components.Button>
         <components.Button asChild size="lg" variant="ghost">
-          <Link to="/contact">{CTA_CONTACT}</Link>
+          <a href={GITHUB_ISSUES_URL}>{CTA_ISSUE}</a>
         </components.Button>
       </div>
       <p className="text-muted-foreground text-xs">{HERO_NOTE}</p>

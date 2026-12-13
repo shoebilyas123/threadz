@@ -3,11 +3,9 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ByoLlmClientService } from '../byo-llm/byo-llm-client.service.js';
-import { ByoDisabledException } from '../byo-llm/byo-llm.errors.js';
 import { ByoLlmService } from '../byo-llm/byo-llm.service.js';
 import { LlmService } from '../llm/llm.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { UsageService } from '../usage/usage.service.js';
 import type { CreateLocalReviewDto, CreateReviewDto } from './reviews.dto.js';
 import { ReviewsService } from './reviews.service.js';
 
@@ -22,11 +20,7 @@ const prisma = {
   scannedBlock: { create: vi.fn<() => unknown>(), findMany: vi.fn<() => unknown>() },
 };
 const llm = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
-const usage = { ensureQuota: vi.fn<() => unknown>(), record: vi.fn<() => unknown>() };
-const byoLlm = {
-  getActiveDecrypted: vi.fn<() => unknown>(),
-  assertEnabled: vi.fn<() => unknown>(),
-};
+const byoLlm = { getActiveDecrypted: vi.fn<() => unknown>() };
 const byoClient = { review: vi.fn<() => unknown>(), ask: vi.fn<() => unknown>() };
 
 const USER = 'user-1';
@@ -55,7 +49,6 @@ async function buildService(): Promise<ReviewsService> {
     .useMocker((token) => {
       if (token === PrismaService) return prisma;
       if (token === LlmService) return llm;
-      if (token === UsageService) return usage;
       if (token === ByoLlmService) return byoLlm;
       if (token === ByoLlmClientService) return byoClient;
       return undefined;
@@ -84,27 +77,17 @@ beforeEach(() => {
   prisma.scannedBlock.findMany.mockReset().mockResolvedValue([]);
   llm.review.mockReset();
   llm.ask.mockReset();
-  usage.ensureQuota.mockReset().mockResolvedValue(undefined);
-  usage.record.mockReset().mockResolvedValue(undefined);
   byoLlm.getActiveDecrypted.mockReset().mockResolvedValue(null);
   byoClient.review.mockReset();
   byoClient.ask.mockReset();
 });
 
-describe('ReviewsService.create - ownership and quota', () => {
+describe('ReviewsService.create - ownership', () => {
   it('throws NotFoundException for a note the user does not own', async () => {
     prisma.note.findFirst.mockResolvedValue(null);
     const service = await buildService();
 
     await expect(service.create(USER, autoDto)).rejects.toThrow(NotFoundException);
-    expect(usage.ensureQuota).not.toHaveBeenCalled();
-  });
-
-  it('checks quota before calling the LLM', async () => {
-    usage.ensureQuota.mockRejectedValue(new Error('402'));
-    const service = await buildService();
-
-    await expect(service.create(USER, autoDto)).rejects.toThrow('402');
     expect(llm.review).not.toHaveBeenCalled();
   });
 
@@ -125,55 +108,8 @@ describe('ReviewsService.create - ownership and quota', () => {
   });
 });
 
-const wordsOf = (count: number) => Array.from({ length: count }, (_, i) => `word${i}`).join(' ');
-
-describe('ReviewsService.create - pricing instead of a word cap', () => {
-  it('accepts a MANUAL selection of any length and charges one unit per 120 words', async () => {
-    llm.review.mockResolvedValue(llmResult(emptyOutput));
-    const service = await buildService();
-
-    await service.create(USER, { ...autoDto, kind: 'MANUAL', text: wordsOf(1000) });
-
-    expect(llm.review).toHaveBeenCalledTimes(1);
-    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 9);
-  });
-
-  it('prices an AUTO review the same way', async () => {
-    llm.review.mockResolvedValue(llmResult(emptyOutput));
-    const service = await buildService();
-
-    await service.create(USER, { ...autoDto, kind: 'AUTO', text: wordsOf(241) });
-
-    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 3);
-  });
-
-  it('checks the quota for at least one unit on a very short text', async () => {
-    llm.review.mockResolvedValue(llmResult(emptyOutput));
-    const service = await buildService();
-
-    await service.create(USER, { ...autoDto, text: 'Short.' });
-
-    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 1);
-  });
-
-  it('never checks the quota for a BYO cloud provider, however long the text', async () => {
-    byoLlm.getActiveDecrypted.mockResolvedValue({
-      providerType: 'ANTHROPIC',
-      baseUrl: 'https://example.test',
-      model: 'm',
-      apiKey: 'k',
-    });
-    byoClient.review.mockResolvedValue(emptyOutput);
-    const service = await buildService();
-
-    await service.create(USER, { ...autoDto, kind: 'MANUAL', text: wordsOf(1000) });
-
-    expect(usage.ensureQuota).not.toHaveBeenCalled();
-  });
-});
-
 describe('ReviewsService.create - no findings', () => {
-  it('does not save a review row when every category is empty, but still charges a unit', async () => {
+  it('does not save a review row when every category is empty', async () => {
     llm.review.mockResolvedValue({
       output: emptyOutput,
       inputTokens: 100,
@@ -186,9 +122,6 @@ describe('ReviewsService.create - no findings', () => {
 
     expect(result.review).toBeNull();
     expect(prisma.review.create).not.toHaveBeenCalled();
-    expect(usage.record).toHaveBeenCalledWith(
-      expect.objectContaining({ reviewId: null, units: 1 }),
-    );
   });
 
   it('still updates the rolling note summary when there are no findings', async () => {
@@ -223,7 +156,6 @@ describe('ReviewsService.create - no findings', () => {
 
     expect(result.review).not.toBeNull();
     expect(prisma.review.create).toHaveBeenCalled();
-    expect(usage.record).toHaveBeenCalledWith(expect.objectContaining({ reviewId: 'r1' }));
   });
 });
 
@@ -429,14 +361,6 @@ describe('ReviewsService.create - prompt context', () => {
       expect.objectContaining({ priorBlocks: ['First.'] }),
     );
   });
-
-  it('does not load any context when the quota check rejects the call', async () => {
-    usage.ensureQuota.mockRejectedValue(new Error('402'));
-    const service = await buildService();
-
-    await expect(service.create(USER, autoDto)).rejects.toThrow('402');
-    expect(prisma.scannedBlock.findMany).not.toHaveBeenCalled();
-  });
 });
 
 describe('ReviewsService.create - Ask AI', () => {
@@ -468,22 +392,6 @@ describe('ReviewsService.create - Ask AI', () => {
       }),
     );
   });
-
-  it('prices an Ask AI selection by its length instead of capping it', async () => {
-    const longText = Array.from({ length: 300 }, (_, i) => `word${i}`).join(' ');
-    prisma.review.create.mockResolvedValue({ id: 'r1' });
-    llm.ask.mockResolvedValue({
-      output: { answer: ['Fine.'], summary: 'Updated summary.' },
-      inputTokens: 80,
-      outputTokens: 30,
-      model: 'claude-haiku-5-5',
-    });
-    const service = await buildService();
-
-    await service.create(USER, { ...askDto, text: longText });
-
-    expect(usage.ensureQuota).toHaveBeenCalledWith(USER, 3);
-  });
 });
 
 describe('ReviewsService.create - BYO cloud', () => {
@@ -495,30 +403,18 @@ describe('ReviewsService.create - BYO cloud', () => {
     apiKey: 'sk-user-key',
   };
 
-  it('skips the quota check and calls the BYO client instead of the built-in model', async () => {
+  it('calls the BYO client instead of the built-in model', async () => {
     byoLlm.getActiveDecrypted.mockResolvedValue(byoConfig);
     byoClient.review.mockResolvedValue(emptyOutput);
     const service = await buildService();
 
     await service.create(USER, autoDto);
 
-    expect(usage.ensureQuota).not.toHaveBeenCalled();
     expect(llm.review).not.toHaveBeenCalled();
     expect(byoClient.review).toHaveBeenCalledWith(
       byoConfig,
       expect.objectContaining({ noteSummary: 'Earlier context.' }),
     );
-  });
-
-  it('does not meter a BYO call', async () => {
-    byoLlm.getActiveDecrypted.mockResolvedValue(byoConfig);
-    byoClient.review.mockResolvedValue(findingOutput);
-    prisma.review.create.mockResolvedValue({ id: 'r1', kind: 'AUTO' });
-    const service = await buildService();
-
-    await service.create(USER, autoDto);
-
-    expect(usage.record).not.toHaveBeenCalled();
   });
 
   it('saves a BYO review with source BYO_CLOUD', async () => {
@@ -564,23 +460,11 @@ describe('ReviewsService.createLocal', () => {
     await expect(service.createLocal(USER, localAutoDto)).rejects.toThrow(NotFoundException);
   });
 
-  it('rejects when BYO is disabled', async () => {
-    byoLlm.assertEnabled.mockImplementationOnce(() => {
-      throw new ByoDisabledException();
-    });
-    const service = await buildService();
-
-    await expect(service.createLocal(USER, localAutoDto)).rejects.toThrow(ByoDisabledException);
-    expect(prisma.review.create).not.toHaveBeenCalled();
-  });
-
-  it('never checks quota or calls either LLM client', async () => {
+  it('never calls either LLM client', async () => {
     const service = await buildService();
 
     await service.createLocal(USER, localAutoDto);
 
-    expect(usage.ensureQuota).not.toHaveBeenCalled();
-    expect(usage.record).not.toHaveBeenCalled();
     expect(llm.review).not.toHaveBeenCalled();
     expect(byoClient.review).not.toHaveBeenCalled();
   });

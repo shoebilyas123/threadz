@@ -6,12 +6,6 @@ export class ByoNotConfiguredException extends HttpException {
   }
 }
 
-export class ByoDisabledException extends HttpException {
-  constructor() {
-    super('BYO LLM is currently disabled', HttpStatus.FORBIDDEN);
-  }
-}
-
 export class ByoUnavailableException extends HttpException {
   constructor(message = 'The BYO provider call failed, please check your configuration') {
     super(message, HttpStatus.SERVICE_UNAVAILABLE);

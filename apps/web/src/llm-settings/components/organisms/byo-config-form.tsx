@@ -89,8 +89,8 @@ function ByoConfigFields({ config, save, remove, test }: FieldsProps) {
       <components.CardHeader>
         <components.CardTitle>Bring your own LLM</components.CardTitle>
         <components.CardDescription>
-          Use your own provider key instead of the built-in model. No word cap, no usage units. A
-          local endpoint (localhost or your LAN) is called from this browser, never from our server.
+          Use your own provider key instead of the built-in model. No word cap. A local endpoint
+          (localhost or your LAN) is called from this browser, never from our server.
         </components.CardDescription>
       </components.CardHeader>
 

@@ -36,32 +36,6 @@ enum ByoProviderType {
   ANTHROPIC
 }
 
-enum SubscriptionInterval {
-  MONTHLY
-  YEARLY
-}
-
-enum Currency {
-  INR
-  USD
-}
-
-enum SubscriptionStatus {
-  CREATED
-  AUTHENTICATED
-  ACTIVE
-  PENDING
-  HALTED
-  CANCELLED
-  COMPLETED
-  EXPIRED
-}
-
-enum PaymentStatus {
-  CAPTURED
-  FAILED
-}
-
 enum OtpPurpose {
   LOGIN
   CONTACT
@@ -69,7 +43,6 @@ enum OtpPurpose {
 
 enum ContactCategory {
   BUG
-  BILLING
   FEEDBACK
   OTHER
 }
@@ -94,11 +67,8 @@ model User {
   folders       Folder[]
   notes         Note[]
   reviews       Review[]
-  usageEvents   UsageEvent[]
   byoLlmConfig  ByoLlmConfig?
   refreshTokens RefreshToken[]
-  subscriptions Subscription[]
-  payments      Payment[]
 }
 
 model OtpCode {
@@ -112,12 +82,6 @@ model OtpCode {
   createdAt  DateTime   @default(now())
 
   @@index([email, purpose, createdAt])
-}
-
-model WaitlistSignup {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  email     String   @unique
-  createdAt DateTime @default(now())
 }
 
 model ContactMessage {
@@ -220,12 +184,10 @@ model Review {
   question     String?
   output       Json
   words        Int
-  units        Int
   createdAt    DateTime     @default(now())
 
   note        Note         @relation(fields: [noteId], references: [id], onDelete: Cascade)
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  usageEvents UsageEvent[]
 
   @@index([noteId, createdAt])
   @@index([userId])
@@ -246,60 +208,4 @@ model ByoLlmConfig {
   updatedAt    DateTime        @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model UsageEvent {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  userId       String   @db.Uuid
-  reviewId     String?  @db.Uuid
-  units        Int
-  inputTokens  Int      @default(0)
-  outputTokens Int      @default(0)
-  model        String
-  createdAt    DateTime @default(now())
-
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  review Review? @relation(fields: [reviewId], references: [id], onDelete: SetNull)
-
-  @@index([userId, createdAt])
-}
-
-model Subscription {
-  id                    String               @id @default(uuid(7)) @db.Uuid
-  userId                String               @db.Uuid
-  razorpaySubscriptionId String              @unique
-  interval              SubscriptionInterval
-  currency              Currency
-  status                SubscriptionStatus
-  cancelledAt           DateTime?
-  currentPeriodStart    DateTime?
-  currentPeriodEnd      DateTime?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  payments Payment[]
-
-  @@index([userId, createdAt])
-}
-
-model Payment {
-  id                     String        @id @default(uuid(7)) @db.Uuid
-  userId                 String?       @db.Uuid
-  subscriptionId         String?       @db.Uuid
-  razorpayPaymentId      String        @unique
-  razorpaySubscriptionId String?
-  razorpayOrderId        String?
-  status                 PaymentStatus
-  amount                 Int
-  currency               Currency
-  errorCode              String?
-  errorDescription       String?
-  createdAt              DateTime      @default(now())
-
-  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
-
-  @@index([userId, createdAt])
-  @@index([razorpaySubscriptionId])
 }
