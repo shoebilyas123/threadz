@@ -29,6 +29,4 @@ export const REVIEW_CONTEXT_MAX_WORDS = 4000;
 export const REVIEW_CONTEXT_MAX_WORDS_LOCAL = 1000;
 export const REVIEW_DEDUP_MAX_FINDINGS = 40;
 
-export const WORDS_PER_UNIT = 120;
-
 export const NOTE_SUMMARY_MAX_WORDS = 150;

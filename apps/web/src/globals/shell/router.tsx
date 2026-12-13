@@ -1,5 +1,6 @@
 import { lazy } from 'react';
-import { type RouteObject, createBrowserRouter } from 'react-router';
+import { Navigate, type RouteObject, createBrowserRouter } from 'react-router';
+import { LANDING_ONLY } from '../constants/app';
 import { AppLayout } from './app-layout';
 import { NotFound } from './not-found';
 import { RequireAuth, RequireGuest } from './route-guards';
@@ -10,13 +11,14 @@ const LoginPage = lazy(() => import('@/auth/pages/login'));
 const VerifyOtpPage = lazy(() => import('@/auth/pages/verify-otp'));
 const AccountSetupPage = lazy(() => import('@/auth/pages/account-setup'));
 const ProfileSettingsPage = lazy(() => import('@/profile/pages/profile-settings'));
-const BillingSettingsPage = lazy(() => import('@/billing/pages/billing-settings'));
+const LlmSettingsPage = lazy(() => import('@/llm-settings/pages/llm-settings'));
 const WorkspaceHomePage = lazy(() => import('@/workspace/pages/home'));
 const WorkspaceFolderPage = lazy(() => import('@/workspace/pages/folder'));
 const NotePage = lazy(() => import('@/notes/pages/note'));
 
-/** Every route behind sign-in. */
+/** Every route of the self-hosted app, left out of landing-only builds. */
 const appRoutes: RouteObject[] = [
+  { path: '/contact', element: <ContactPage /> },
   {
     element: <RequireGuest />,
     children: [
@@ -35,7 +37,7 @@ const appRoutes: RouteObject[] = [
           { path: '/app/folders/:folderId', element: <WorkspaceFolderPage /> },
           { path: '/notes/:noteId', element: <NotePage /> },
           { path: '/settings/profile', element: <ProfileSettingsPage /> },
-          { path: '/settings/billing', element: <BillingSettingsPage /> },
+          { path: '/settings/llm', element: <LlmSettingsPage /> },
         ],
       },
     ],
@@ -44,7 +46,6 @@ const appRoutes: RouteObject[] = [
 
 export const router = createBrowserRouter([
   { path: '/', element: <LandingPage /> },
-  { path: '/contact', element: <ContactPage /> },
-  ...appRoutes,
-  { path: '*', element: <NotFound /> },
+  ...(LANDING_ONLY ? [] : appRoutes),
+  { path: '*', element: LANDING_ONLY ? <Navigate to="/" replace /> : <NotFound /> },
 ]);

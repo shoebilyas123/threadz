@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { type ByoCallConfig, ByoLlmClientService } from './byo-llm-client.service.js';
 import { decryptApiKey, encryptApiKey } from './byo-crypto.js';
 import type { PutByoConfigDto } from './byo-llm.dto.js';
-import { ByoDisabledException, ByoNotConfiguredException } from './byo-llm.errors.js';
+import { ByoNotConfiguredException } from './byo-llm.errors.js';
 import { assertPublicHttpsUrl } from './ssrf-guard.js';
 
 export interface DecryptedByoConfig extends ByoCallConfig {
@@ -26,14 +26,6 @@ export class ByoLlmService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /**
-   * Guards every BYO entry point while the feature is switched off.
-   * @throws ByoDisabledException when BYO_ENABLED is false.
-   */
-  assertEnabled(): void {
-    if (!this.env.BYO_ENABLED) throw new ByoDisabledException();
-  }
-
   private requireEncryptionKey(): string {
     if (!this.env.BYO_ENCRYPTION_KEY) throw new ByoNotConfiguredException();
     return this.env.BYO_ENCRYPTION_KEY;
@@ -45,7 +37,6 @@ export class ByoLlmService {
    * @returns The masked config, or null when none is set up.
    */
   async get(userId: string): Promise<ByoLlmConfig | null> {
-    this.assertEnabled();
     const row = await this.prisma.byoLlmConfig.findUnique({ where: { userId } });
     return row ? this.toPayload(row) : null;
   }
@@ -58,7 +49,6 @@ export class ByoLlmService {
    * @returns The decrypted config, or null (fall back to the built-in model).
    */
   async getActiveDecrypted(userId: string): Promise<DecryptedByoConfig | null> {
-    if (!this.env.BYO_ENABLED) return null;
     const row = await this.prisma.byoLlmConfig.findUnique({ where: { userId } });
     if (!row || !row.enabled || isLocalUrl(row.baseUrl)) return null;
     if (!row.apiKeyCipher || !row.apiKeyIv || !row.apiKeyTag) return null;
@@ -85,7 +75,6 @@ export class ByoLlmService {
    * @returns The masked, saved config.
    */
   async upsert(userId: string, dto: PutByoConfigDto): Promise<ByoLlmConfig> {
-    this.assertEnabled();
     if (!isLocalUrl(dto.baseUrl)) await assertPublicHttpsUrl(dto.baseUrl);
 
     const key = dto.apiKey ? encryptApiKey(dto.apiKey, this.requireEncryptionKey()) : undefined;
@@ -123,7 +112,6 @@ export class ByoLlmService {
   }
 
   async delete(userId: string): Promise<void> {
-    this.assertEnabled();
     await this.prisma.byoLlmConfig.deleteMany({ where: { userId } });
   }
 
@@ -132,7 +120,6 @@ export class ByoLlmService {
    * here - the browser tests those directly against the user's own machine.
    */
   async test(userId: string, dto: PutByoConfigDto): Promise<TestResult> {
-    this.assertEnabled();
     if (isLocalUrl(dto.baseUrl)) {
       return { ok: false, message: 'Local endpoints are tested from your browser, not the server' };
     }

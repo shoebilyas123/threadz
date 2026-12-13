@@ -6,7 +6,6 @@ interface MockFrameProps {
   children: ReactNode;
   modeLabel?: string;
   wordCount?: number;
-  unitsLeft?: number;
 }
 
 /**
@@ -14,7 +13,7 @@ interface MockFrameProps {
  * note column stay true to the real app) scaled down to fit whatever width its container gives
  * it, topped with a static recreation of the real top bar.
  */
-export function MockFrame({ children, modeLabel, wordCount, unitsLeft }: MockFrameProps) {
+export function MockFrame({ children, modeLabel, wordCount }: MockFrameProps) {
   const { outerRef, innerRef, scale, scaledHeight, designWidth, cropped } = useScaledFrame();
 
   return (
@@ -29,7 +28,7 @@ export function MockFrame({ children, modeLabel, wordCount, unitsLeft }: MockFra
         className="border-border bg-background shadow-floating absolute top-0 left-0 origin-top-left overflow-hidden rounded-xl border"
         style={{ width: designWidth, transform: `scale(${scale})` }}
       >
-        <MockNavbar modeLabel={modeLabel} wordCount={wordCount} unitsLeft={unitsLeft} />
+        <MockNavbar modeLabel={modeLabel} wordCount={wordCount} />
         {children}
       </div>
     </div>

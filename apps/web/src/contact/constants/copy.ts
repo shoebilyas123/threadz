@@ -1,6 +1,5 @@
 export const CONTACT_HEADLINE = 'Contact us';
-export const CONTACT_BODY =
-  "We're in beta, so things may break. Tell us what happened and we'll get back to you by email.";
+export const CONTACT_BODY = "Tell us what happened and we'll get back to you by email.";
 
 export const CONTACT_NAME_LABEL = 'Name';
 export const CONTACT_EMAIL_LABEL = 'Email';

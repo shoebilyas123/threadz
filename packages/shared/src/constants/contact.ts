@@ -1,8 +1,7 @@
-export const CONTACT_CATEGORIES = ['BUG', 'BILLING', 'FEEDBACK', 'OTHER'] as const;
+export const CONTACT_CATEGORIES = ['BUG', 'FEEDBACK', 'OTHER'] as const;
 
 export const CONTACT_CATEGORY_LABELS: Record<(typeof CONTACT_CATEGORIES)[number], string> = {
   BUG: 'Something is broken',
-  BILLING: 'Billing question',
   FEEDBACK: 'Feedback',
   OTHER: 'Something else',
 };

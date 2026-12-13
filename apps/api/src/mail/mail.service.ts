@@ -5,7 +5,6 @@ import type { Env } from '../config/env.schema.js';
 import { contactConfirmationEmail } from './templates/contact-confirmation-email.js';
 import { contactNotificationEmail } from './templates/contact-notification-email.js';
 import { otpEmail } from './templates/otp-email.js';
-import { waitlistEmail } from './templates/waitlist-email.js';
 
 @Injectable()
 export class MailService {
@@ -39,35 +38,6 @@ export class MailService {
     if (error) {
       this.logger.error(`Could not email ${to}: ${error.message}`);
       throw new Error('Could not send the code');
-    }
-  }
-
-  /**
-   * Sends a waitlist acknowledgement, or logs it when no mail provider is configured. Never
-   * throws - the signup is already stored by the time this is called, so a delivery failure
-   * here shouldn't fail the request.
-   * @param to Recipient email address.
-   */
-  async sendWaitlistConfirmation(to: string): Promise<void> {
-    if (!this.resend) {
-      this.logger.log(`Waitlist confirmation for ${to}`);
-      return;
-    }
-
-    const { subject, html, text } = waitlistEmail(this.env.WEB_ORIGIN);
-    try {
-      const { error } = await this.resend.emails.send({
-        from: this.env.RESEND_FROM,
-        to,
-        subject,
-        html,
-        text,
-      });
-      if (error) this.logger.error(`Could not email ${to}: ${error.message}`);
-    } catch (error) {
-      this.logger.error(
-        `Could not email ${to}: ${error instanceof Error ? error.message : 'unknown error'}`,
-      );
     }
   }
 

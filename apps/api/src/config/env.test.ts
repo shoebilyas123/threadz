@@ -110,11 +110,6 @@ describe('loadEnv', () => {
     });
   });
 
-  it('disables BYO unless BYO_ENABLED is true', () => {
-    expect(loadEnv(valid).BYO_ENABLED).toBe(false);
-    expect(loadEnv({ ...valid, BYO_ENABLED: 'true' }).BYO_ENABLED).toBe(true);
-  });
-
   it('accepts a base64 32-byte BYO_ENCRYPTION_KEY and rejects a malformed one', () => {
     const key = Buffer.alloc(32, 7).toString('base64');
     expect(loadEnv({ ...valid, BYO_ENCRYPTION_KEY: key }).BYO_ENCRYPTION_KEY).toBe(key);

@@ -68,5 +68,3 @@ export interface CreateLocalAskInput {
   question: string;
   output: AskOutputPayload;
 }
-
-export type ReviewCostZone = 'run' | 'confirm' | 'upgrade';
