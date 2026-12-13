@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '../api/http';
 import { fetchMe, meKey } from '../api/me';
+import { LANDING_ONLY } from '../constants/app';
 import type { CurrentUser } from '../types/user';
 
 export interface Session {
@@ -18,6 +19,7 @@ export function useSession(): Session {
     retry: false,
     staleTime: 60_000,
     queryFn: async () => {
+      if (LANDING_ONLY) return null;
       try {
         return await fetchMe();
       } catch (error) {
